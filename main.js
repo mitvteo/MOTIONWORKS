@@ -11,6 +11,8 @@ const $ = id => {
 	}
 }
 
+const lerp = (a, b, t) => a * (1 - t) + b * t;
+
 /** @type {HTMLCanvasElement} */
 const main = $('main');
 const ctx = main.getContext('2d');
@@ -29,7 +31,23 @@ let currentObject = null;
 const layout = {
 	keyframes: 30,
 	explorer: 20
-}
+};
+
+const icons = {};
+[
+	"camera",
+	"element",
+	"shape",
+	"text",
+	"frame"
+].forEach(v => {
+	for (let i = 0; i < 4; i++) {
+		const img = new Image(128, 128);
+		const name = v + String(i + 1);
+		img.src = "assets/icons/" + name + ".png";
+		icons[name] = img;
+	}
+});
 
 // enums cause they lowkey cool
 const KeyframeType = Object.freeze({
@@ -100,12 +118,107 @@ function resize(canvas) {
 	return [width, height];
 }
 
-function drawExplorer() {
+class ExplorerLabel {
+	constructor(label, level, icon) {
+		this.icon = icon;
+		this.label = label;
+		this.level = level;
+	}
+}
+
+const explorerAmt = [];
+const explorer = [];
+let explorerSelected = 3;
+let explorerScroll = 0;
+let explorerTargetScroll = 0;
+function parseExplorer() {
+	explorer.length = 0;
+	for (let i = 0; i < 1000; i++) {
+		explorer[i] = new ExplorerLabel(Math.random().toString(36).slice(2, 10), Math.floor(Math.random() * 5), ["camera", "element", "shape", "text", "frame"][Math.floor(Math.random() * 5)]);
+	}
+}
+
+let emx = 0;
+let emy = 0;
+let em = false;
+let ec = false;
+
+eCanvas.addEventListener('mouseenter', e => {
+	em = true;
+})
+eCanvas.addEventListener('mouseleave', e => {
+	em = false;
+})
+eCanvas.addEventListener('mousemove', e => {
+	const rect = eCanvas.getBoundingClientRect();
+
+	emx = e.clientX - rect.left;
+	emy = e.clientY - rect.top;
+});
+eCanvas.addEventListener('mousedown', e => {
+	ec = true;
+})
+
+eCanvas.addEventListener('wheel', e => {
+	explorerTargetScroll += e.deltaY * 0.03;
+});
+
+parseExplorer();
+
+const explorerRandom = [];
+function drawExplorer(delta) {
+	const t = 1 - (0.775 ** (delta / 1000 * 60));
+
+	explorerScroll = lerp(explorerScroll, explorerTargetScroll, t);
+	if (explorerTargetScroll < 0) {
+		explorerTargetScroll = lerp(explorerTargetScroll, 0, t);
+	} else if (explorerTargetScroll > Math.max((explorer.length - 4), 0)) {
+		explorerTargetScroll = lerp(explorerTargetScroll, Math.max((explorer.length - 4), 0), t);
+	}
+
 	const [width, height] = resize(eCanvas);
+	const now = performance.now();
 	ectx.fillStyle = "#222";
 	ectx.fillRect(0, 0, width, height);
+	ectx.font = '16px "DM Sans"';
+	ectx.textBaseline = "middle";
+	ectx.textAlign = "left";
+	const start = Math.floor(explorerScroll);
+	const yoffset = (explorerScroll - Math.floor(explorerScroll)) * -24;
+	for (let s = start; s < Math.ceil(start + (height / 24)); s++) {
+		const current = explorer[s];
+		if (current) {
+			const offset = current.level;
+			let y = (s - start) * 24 + yoffset;
+			if (explorerRandom[s] === undefined) explorerRandom[s] = Math.floor(Math.random() * 3);
+			if (explorerAmt[s] === undefined) explorerAmt[s] = 0;
+			if (explorerSelected === s) {
+				explorerAmt[s] = lerp(explorerAmt[s], 2, t);
+			} else {
+				if (em && (emy > y && emy < y + 24)) {
+					explorerAmt[s] = lerp(explorerAmt[s], 1, t);
+					if (ec) {
+						ec = false;
+						explorerSelected = s;
+					}
+				} else {
+					explorerAmt[s] = lerp(explorerAmt[s], 0, t);
+				}
+			}
+			const w1 = Math.min(explorerAmt[s], 1);
+			const w2 = Math.max(Math.min(explorerAmt[s] - 1, 1), 0);
+			ectx.fillStyle = "#fff1";
+			ectx.fillRect(w2 * width, y, (w1 - w2) * width, 24);
+			ectx.fillStyle = "#09f4";
+			ectx.fillRect(0, y, w2 * width, 24);
+			ectx.fillStyle = "#fff";
+			ectx.drawImage(icons[current.icon + String((explorerRandom[s] + Math.floor(now / 500)) % 3 + 1)], 6 + offset * 24, y, 24, 24);
+			ectx.fillText(current.label, 6 + offset * 24 + 28, y + 12);
+		}
+	}
 	ectx.fillStyle = "#444";
 	ectx.fillRect(width - 2, 0, 2, height);
+	ec = false;
 }
 
 function drawKeyframes() {
@@ -122,11 +235,15 @@ function drawViewport() {
 	ctx.fillRect(0, 0, width, height);
 }
 
+let lastFrame = performance.now();
 function draw() {
+	const now = performance.now();
+	const delta = now - lastFrame;
+	lastFrame = now;
 	applyLayout();
 	drawViewport();
 	drawKeyframes();
-	drawExplorer();
+	drawExplorer(delta);
 	requestAnimationFrame(draw);
 }
 
