@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+	<style>
+		html,
+		body {
+			margin: 0;
+			padding: 0;
+			overflow: hidden;
+		}
+
+		body {
+			height: 100vh;
+			width: 100vw;
+		}
+
+		/* canvas {
+		} */
+
+		.vertical {
+			display: flex;
+			height: 100%;
+			flex-direction: column;
+		}
+
+		.horizontal {
+			display: flex;
+			width: 100%;
+			flex-direction: row;
+		}
+	</style>
+	<script src="main.js" defer></script>
+</head>
+
+<body>
+	<div class="vertical">
+		<div class="horizontal" id="top">
+			<canvas id="explorer"></canvas>
+			<canvas id="main"></canvas>
+		</div>
+		<canvas id="keyframes"></canvas>
+	</div>
+</body>
+
+</html>
