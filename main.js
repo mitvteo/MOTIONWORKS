@@ -129,7 +129,7 @@ function ease(a, n) {
 }
 
 const EasingType = Object.freeze({
-	Linear: 0, 
+	Linear: 0,
 	QuadIn: 1, QuadOut: 2, QuadInOut: 3, QuadOutIn: 4,
 	CubicIn: 5, CubicOut: 6, CubicInOut: 7, CubicOutIn: 8,
 	QuartIn: 9, QuartOut: 10, QuartInOut: 11, QuartOutIn: 12,
@@ -145,6 +145,8 @@ const EasingType = Object.freeze({
 const ClassType = Object.freeze({
 	Root: 0,
 	Shape: 1,
+	Text: 2,
+	Frame: 3,
 });
 
 const MapClassType = invertEnum(ClassType);
@@ -152,6 +154,8 @@ const MapClassType = invertEnum(ClassType);
 const IconMap = Object.freeze({
 	0: 'camera',
 	1: 'shape',
+	2: 'text',
+	3: 'frame'
 });
 
 // enums cause they lowkey cool
@@ -197,7 +201,7 @@ class Keyframe {
 const project = {
 	instances: [],
 	audio: null,
-	resolution: {w: 1920, h: 1080}
+	resolution: { w: 1920, h: 1080 }
 }
 class Instance {
 	/**
@@ -234,6 +238,20 @@ class Instance {
 			this.name = "Root";
 		}
 		project.instances.push(this);
+	}
+
+	delete() {
+		for (let i = this.children.length - 1; i >= 0; i--) {
+			this.children[i].delete();
+		}
+		[this.parent.children, project.instances].forEach(c => {
+			if (c) {
+				const ind = c.indexOf(this);
+				if (ind >= 0) {
+					c.splice(ind, 1);
+				}
+			}
+		});
 	}
 }
 
@@ -332,7 +350,7 @@ const root = new Instance(ClassType.Root);
 
 parseExplorer();
 
-$('sink').addEventListener('mousedown', e => {
+$('sink').addEventListener('mouseup', e => {
 	if (e.target === $('sink')) {
 		hideContextMenu();
 	}
@@ -349,17 +367,21 @@ window.cm = function (i) {
 
 const ctxmenu = $('ctxmenu');
 const cmpadding = 12;
-function showContextMenu(opt, n) {
+let lastmx = 0;
+let lastmy = 0;
+function showContextMenu(opt, n, noMove) {
 	cmoptions = opt;
 	n = n.toUpperCase() ?? "OPTIONS";
 
 	// i don know how to do this better so im leaving it like this
 	let d = `<li class="sub">${n}</li>`;
 	opt.forEach((v, i) => {
-		if (v.title) {
-			d += `<li class="sub padded">${v.text.toUpperCase()}</li>`
-		} else {
-			d += `<li onclick="window.cm(${i})">${v.text}</li>`
+		if (!v.hidden) { // this simplifies a lot of things despite being unclean
+			if (v.title) {
+				d += `<li class="sub padded">${v.text.toUpperCase()}</li>`
+			} else {
+				d += `<li onclick="window.cm(${i})">${v.text}</li>`
+			}
 		}
 	});
 
@@ -372,6 +394,13 @@ function showContextMenu(opt, n) {
 	const height = ctxmenu.offsetHeight;
 	let x = mx;
 	let y = my + 8;
+	if (noMove) {
+		x = lastmx;
+		y = lastmy + 8;
+	} else {
+		lastmx = mx;
+		lastmy = my;
+	}
 	if (x + width + cmpadding > window.innerWidth) {
 		x = window.innerWidth - width - cmpadding;
 	}
@@ -387,6 +416,21 @@ function showContextMenu(opt, n) {
 
 function hideContextMenu() {
 	$('sink').classList.remove('visible');
+}
+
+function chooseElement(parent) {
+	const opts = [];
+
+	['Shape', 'Text', 'Frame'].forEach(v => {
+		opts.push({
+			text: `Insert ${v}`,
+			func: () => {
+				currentObject = new Instance(ClassType[v], parent);
+				parseExplorer();
+			}
+		});
+	});
+	showContextMenu(opts, `insert element`, true);
 }
 
 const explorerRandom = [];
@@ -421,12 +465,22 @@ function drawExplorer(delta) {
 
 			if (hover) {
 				if (erc) {
+					currentObject = current.target;
 					showContextMenu([
 						{
 							text: "Insert element...",
 							func: () => {
-								alert('and then you insert something (test)')
+								chooseElement(current.target);
 							}
+						},
+						{
+							text: "Delete element",
+							func: () => {
+								current.target.delete();
+								currentObject = null;
+								parseExplorer();
+							},
+							hidden: current.target.classType === ClassType.Root
 						},
 						{
 							text: "explorer",
@@ -435,7 +489,7 @@ function drawExplorer(delta) {
 						{
 							text: "Scroll to selected element",
 							func: () => {
-								alert('and then you something (test)')
+								// TODO
 							}
 						},
 					], `editing ${current.target.name}`);
