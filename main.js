@@ -27,6 +27,7 @@ let bg = "#0f0";
 
 let keyframes = [];
 let currentObject = null;
+let currentRightClickedObject = null;
 
 function invertEnum(a) {
 	const t = [];
@@ -335,7 +336,9 @@ eCanvas.addEventListener('mousemove', e => {
 	emy = e.clientY - rect.top;
 });
 eCanvas.addEventListener('mousedown', e => {
-	ec = true;
+	if (e.button === 0) {
+		ec = true;
+	}
 });
 eCanvas.addEventListener('contextmenu', e => {
 	erc = true;
@@ -416,10 +419,12 @@ function showContextMenu(opt, n, noMove) {
 
 function hideContextMenu() {
 	$('sink').classList.remove('visible');
+	currentRightClickedObject = null;
 }
 
 function chooseElement(parent) {
 	const opts = [];
+	currentRightClickedObject = parent;
 
 	['Shape', 'Text', 'Frame'].forEach(v => {
 		opts.push({
@@ -431,6 +436,16 @@ function chooseElement(parent) {
 		});
 	});
 	showContextMenu(opts, `insert element`, true);
+}
+
+function scrollToSelected() {
+	for (let i = 0; i < explorer.length; i++) {
+		console.log(explorer[i].target, currentObject)
+		if (explorer[i].target === currentObject) {
+			explorerTargetScroll = i - 4;
+			break;
+		}
+	}
 }
 
 const explorerRandom = [];
@@ -465,7 +480,7 @@ function drawExplorer(delta) {
 
 			if (hover) {
 				if (erc) {
-					currentObject = current.target;
+					currentRightClickedObject = current.target;
 					showContextMenu([
 						{
 							text: "Insert element...",
@@ -477,7 +492,6 @@ function drawExplorer(delta) {
 							text: "Delete element",
 							func: () => {
 								current.target.delete();
-								currentObject = null;
 								parseExplorer();
 							},
 							hidden: current.target.classType === ClassType.Root
@@ -489,14 +503,16 @@ function drawExplorer(delta) {
 						{
 							text: "Scroll to selected element",
 							func: () => {
-								// TODO
+								scrollToSelected();
 							}
 						},
 					], `editing ${current.target.name}`);
 					erc = false;
 				}
 			}
-			if (currentObject === current.target) {
+			if (currentRightClickedObject === current.target) {
+				explorerAmt[s] = lerp(explorerAmt[s], 3, t);
+			} else if (currentObject === current.target) {
 				explorerAmt[s] = lerp(explorerAmt[s], 2, t);
 			} else {
 				if (hover) {
@@ -511,14 +527,28 @@ function drawExplorer(delta) {
 			}
 			const w1 = Math.min(explorerAmt[s], 1);
 			const w2 = Math.max(Math.min(explorerAmt[s] - 1, 1), 0);
+			const w3 = Math.max(Math.min(explorerAmt[s] - 2, 1), 0);
 			ectx.fillStyle = "#fff1";
 			ectx.fillRect(w2 * width, y, (w1 - w2) * width, 24);
 			ectx.fillStyle = "#07f8";
-			ectx.fillRect(0, y, w2 * width, 24);
+			ectx.fillRect(w2 * width, y, (w3 - w2) * width, 24);
+			ectx.fillStyle = "#70f8";
+			ectx.fillRect(0, y, w3 * width, 24);
 			ectx.fillStyle = "#fff";
 			ectx.drawImage(icons[current.icon + String((explorerRandom[s] + Math.floor(now / 500)) % 3 + 1)], 6 + offset * 18, y, 24, 24);
 			ectx.fillText(current.label, 6 + offset * 18 + 28, y + 12);
 		}
+	}
+	if (erc) {
+		showContextMenu([
+			{
+				text: "Scroll to selected element",
+				func: () => {
+					scrollToSelected();
+				}
+			},
+		], "explorer");
+		erc = false;
 	}
 	ectx.fillStyle = "#444";
 	ectx.fillRect(width - 2, 0, 2, height);
