@@ -28,6 +28,14 @@ let bg = "#0f0";
 let keyframes = [];
 let currentObject = null;
 
+function invertEnum(a) {
+	const t = [];
+	for (const [i, v] of Object.entries(a)) {
+		t[v] = i;
+	}
+	return t;
+}
+
 const layout = {
 	keyframes: 30,
 	explorer: 20
@@ -41,12 +49,109 @@ const icons = {};
 	"text",
 	"frame"
 ].forEach(v => {
-	for (let i = 0; i < 4; i++) {
+	for (let i = 0; i < 3; i++) {
 		const img = new Image(128, 128);
 		const name = v + String(i + 1);
 		img.src = "assets/icons/" + name + ".png";
 		icons[name] = img;
 	}
+});
+
+const easing = {};
+{
+	function merge(x, a, b) {
+		return (x < 0.5) ? (a(x * 2) / 2) : (b(x * 2 - 1) / 2 + 0.5);
+	}
+
+	// ease linear
+	easing[0] = x => x;
+
+	// ease quad
+	easing[1] = x => x * x;
+	easing[2] = x => 1 - (1 - x) * (1 - x);
+	easing[3] = x => merge(x, easing[1], easing[2]);
+	easing[4] = x => merge(x, easing[2], easing[1]);
+
+	// ease cubic
+	easing[5] = x => x * x * x;
+	easing[6] = x => 1 - Math.pow(1 - x, 3);
+	easing[7] = x => merge(x, easing[5], easing[6]);
+	easing[8] = x => merge(x, easing[6], easing[5]);
+
+	// ease quart
+	easing[9] = x => x * x * x * x;
+	easing[10] = x => 1 - Math.pow(1 - x, 4);
+	easing[11] = x => merge(x, easing[9], easing[10]);
+	easing[12] = x => merge(x, easing[10], easing[9]);
+
+	// ease quint
+	easing[13] = x => x * x * x * x * x;
+	easing[14] = x => 1 - Math.pow(1 - x, 5);
+	easing[15] = x => merge(x, easing[13], easing[14]);
+	easing[16] = x => merge(x, easing[14], easing[13]);
+
+	// ease sine
+	easing[17] = x => 1 - Math.cos((x * Math.acos(-1)) / 2);
+	easing[18] = x => Math.sin((x * Math.acos(-1)) / 2);
+	easing[19] = x => merge(x, easing[17], easing[18]);
+	easing[20] = x => merge(x, easing[18], easing[17]);
+
+	// ease expo
+	easing[21] = x => x == 0 ? 0 : Math.pow(2, 10 * x - 10);
+	easing[22] = x => 1 - (x == 1 ? 0 : Math.pow(2, 10 * (1 - x) - 10));
+	easing[23] = x => merge(x, easing[21], easing[22]);
+	easing[24] = x => merge(x, easing[22], easing[21]);
+
+	// ease circ
+	easing[25] = x => 1 - Math.sqrt(1 - Math.pow(x, 2));
+	easing[26] = x => Math.sqrt(1 - Math.pow(x - 1, 2));
+	easing[27] = x => merge(x, easing[25], easing[26]);
+	easing[28] = x => merge(x, easing[26], easing[25]);
+
+	// ease elastic
+	easing[29] = x => 2.70158 * x * x * x - 1.70158 * x * x;
+	easing[30] = x => 1 + 2.70158 * Math.pow(x - 1, 3) + 1.70158 * Math.pow(x - 1, 2);
+	easing[31] = x => merge(x, easing[29], easing[30]);
+	easing[32] = x => merge(x, easing[30], easing[29]);
+
+	// ease back
+	easing[33] = x => x == 0 ? 0 : (x == 1 ? 1 : (-Math.pow(2, 10 * x - 10) * Math.sin((x * 10 - 10.75) * (2 * Math.acos(-1)) / 3)));
+	easing[34] = x => x == 0 ? 0 : (x == 1 ? 1 : (Math.pow(2, -10 * x) * Math.sin((x * 10 - 0.75) * (2 * Math.acos(-1)) / 3) + 1));
+	easing[35] = x => merge(x, easing[33], easing[34]);
+	easing[36] = x => merge(x, easing[34], easing[33]);
+
+	// ease none
+	easing[37] = x => x < 0.5 ? 0 : 1
+}
+
+function ease(a, n) {
+	return easing[a](Math.min(Math.max(n, 0), 1));
+}
+
+const EasingType = Object.freeze({
+	Linear: 0, 
+	QuadIn: 1, QuadOut: 2, QuadInOut: 3, QuadOutIn: 4,
+	CubicIn: 5, CubicOut: 6, CubicInOut: 7, CubicOutIn: 8,
+	QuartIn: 9, QuartOut: 10, QuartInOut: 11, QuartOutIn: 12,
+	QuintIn: 13, QuintOut: 14, QuintInOut: 15, QuintOutIn: 16,
+	SineIn: 17, SineOut: 18, SineInOut: 19, SineOutIn: 20,
+	ExpoIn: 21, ExpoOut: 22, ExpoInOut: 23, ExpoOutIn: 24,
+	CircIn: 25, CircOut: 26, CircInOut: 27, CircOutIn: 28,
+	ElasticIn: 29, ElasticOut: 30, ElasticInOut: 31, ElasticOutIn: 32,
+	BackIn: 33, BackOut: 34, BackInOut: 35, BackOutIn: 36,
+	None: 37,
+});
+
+const ClassType = Object.freeze({
+	Root: 0,
+	Shape: 1,
+});
+
+const MapClassType = invertEnum(ClassType);
+
+const IconMap = Object.freeze({
+	0: 'camera',
+	1: 'shape',
 });
 
 // enums cause they lowkey cool
@@ -64,7 +169,7 @@ const KeyframeType = Object.freeze({
 	Height: 10,
 
 	// object specific
-	
+
 	// circle
 	ArcStart: 11,
 	ArcEnd: 12,
@@ -80,10 +185,6 @@ const BlendMode = Object.freeze({
 	Difference: 6,
 });
 
-const Objects = Object.freeze({
-	Root: 0
-});
-
 class Keyframe {
 	constructor(time, type, value, easing) {
 		this.time = time;
@@ -93,10 +194,46 @@ class Keyframe {
 	}
 }
 
-class Element {
-	constructor(img, parent) {
-		this.img = img;
-		this.parent = parent ?? Objects.Root;
+const project = {
+	instances: [],
+	audio: null,
+	resolution: {w: 1920, h: 1080}
+}
+class Instance {
+	/**
+	 * @param {Instance} parent - the instance the created instance is parented to
+	 */
+	constructor(classType, parent) {
+		this.classType = classType;
+		this.parent = parent ?? (classType === ClassType.Root ? undefined : root);
+		this.children = [];
+		this.name = Math.random().toString(36).slice(2, 10);
+		if (parent) {
+			parent.children.push(this);
+			if (classType !== ClassType.Root) {
+				let n = 0;
+				while (true) {
+					const name = MapClassType[classType] + String(n);
+					let taken = false;
+					for (let i = 0; i < parent.children.length; i++) {
+						const v = parent.children[i];
+						if (v.name === name) {
+							taken = true;
+							break;
+						}
+					}
+					if (!taken) {
+						this.name = name;
+						break;
+					}
+					n++;
+				}
+			}
+		}
+		if (classType === ClassType.Root) {
+			this.name = "Root";
+		}
+		project.instances.push(this);
 	}
 }
 
@@ -131,11 +268,30 @@ const explorer = [];
 let explorerSelected = 3;
 let explorerScroll = 0;
 let explorerTargetScroll = 0;
+
+let parseExplorerIndex = 0;
+
+/**
+ * @param {Instance} inst
+ */
+function addExplorerLabel(inst, level) {
+	explorer[parseExplorerIndex++] = new ExplorerLabel(inst.name, level, IconMap[inst.classType]);
+}
+
+/**
+ * @param {Instance} inst
+ */
+function parseExplorerChildren(inst, level) {
+	addExplorerLabel(inst, level);
+	inst.children.forEach(c => {
+		parseExplorerChildren(c, level + 1);
+	});
+}
+
 function parseExplorer() {
+	parseExplorerIndex = 0;
 	explorer.length = 0;
-	for (let i = 0; i < 1000; i++) {
-		explorer[i] = new ExplorerLabel(Math.random().toString(36).slice(2, 10), Math.floor(Math.random() * 5), ["camera", "element", "shape", "text", "frame"][Math.floor(Math.random() * 5)]);
-	}
+	parseExplorerChildren(root, 0);
 }
 
 let emx = 0;
@@ -162,6 +318,8 @@ eCanvas.addEventListener('mousedown', e => {
 eCanvas.addEventListener('wheel', e => {
 	explorerTargetScroll += e.deltaY * 0.03;
 });
+
+const root = new Instance(ClassType.Root);
 
 parseExplorer();
 
@@ -209,11 +367,11 @@ function drawExplorer(delta) {
 			const w2 = Math.max(Math.min(explorerAmt[s] - 1, 1), 0);
 			ectx.fillStyle = "#fff1";
 			ectx.fillRect(w2 * width, y, (w1 - w2) * width, 24);
-			ectx.fillStyle = "#09f4";
+			ectx.fillStyle = "#07f8";
 			ectx.fillRect(0, y, w2 * width, 24);
 			ectx.fillStyle = "#fff";
-			ectx.drawImage(icons[current.icon + String((explorerRandom[s] + Math.floor(now / 500)) % 3 + 1)], 6 + offset * 24, y, 24, 24);
-			ectx.fillText(current.label, 6 + offset * 24 + 28, y + 12);
+			ectx.drawImage(icons[current.icon + String((explorerRandom[s] + Math.floor(now / 500)) % 3 + 1)], 6 + offset * 18, y, 24, 24);
+			ectx.fillText(current.label, 6 + offset * 18 + 28, y + 12);
 		}
 	}
 	ectx.fillStyle = "#444";
