@@ -256,16 +256,16 @@ function resize(canvas) {
 }
 
 class ExplorerLabel {
-	constructor(label, level, icon) {
+	constructor(label, level, target, icon) {
 		this.icon = icon;
 		this.label = label;
 		this.level = level;
+		this.target = target;
 	}
 }
 
 const explorerAmt = [];
 const explorer = [];
-let explorerSelected = 3;
 let explorerScroll = 0;
 let explorerTargetScroll = 0;
 
@@ -275,7 +275,7 @@ let parseExplorerIndex = 0;
  * @param {Instance} inst
  */
 function addExplorerLabel(inst, level) {
-	explorer[parseExplorerIndex++] = new ExplorerLabel(inst.name, level, IconMap[inst.classType]);
+	explorer[parseExplorerIndex++] = new ExplorerLabel(inst.name, level, inst, IconMap[inst.classType]);
 }
 
 /**
@@ -294,17 +294,22 @@ function parseExplorer() {
 	parseExplorerChildren(root, 0);
 }
 
+let mx = 0;
+let my = 0;
+
+document.addEventListener('mousemove', e => {
+	mx = e.clientX;
+	my = e.clientY;
+});
+
 let emx = 0;
 let emy = 0;
 let em = false;
 let ec = false;
+let erc = false;
 
-eCanvas.addEventListener('mouseenter', e => {
-	em = true;
-})
-eCanvas.addEventListener('mouseleave', e => {
-	em = false;
-})
+eCanvas.addEventListener('mouseenter', e => em = true);
+eCanvas.addEventListener('mouseleave', e => em = false);
 eCanvas.addEventListener('mousemove', e => {
 	const rect = eCanvas.getBoundingClientRect();
 
@@ -313,7 +318,11 @@ eCanvas.addEventListener('mousemove', e => {
 });
 eCanvas.addEventListener('mousedown', e => {
 	ec = true;
-})
+});
+eCanvas.addEventListener('contextmenu', e => {
+	erc = true;
+	e.preventDefault();
+});
 
 eCanvas.addEventListener('wheel', e => {
 	explorerTargetScroll += e.deltaY * 0.03;
@@ -322,6 +331,63 @@ eCanvas.addEventListener('wheel', e => {
 const root = new Instance(ClassType.Root);
 
 parseExplorer();
+
+$('sink').addEventListener('mousedown', e => {
+	if (e.target === $('sink')) {
+		hideContextMenu();
+	}
+});
+$('sink').addEventListener('contextmenu', e => {
+	e.preventDefault();
+});
+
+let cmoptions = null;
+window.cm = function (i) {
+	hideContextMenu();
+	cmoptions[i].func();
+}
+
+const ctxmenu = $('ctxmenu');
+const cmpadding = 12;
+function showContextMenu(opt, n) {
+	cmoptions = opt;
+	n = n.toUpperCase() ?? "OPTIONS";
+
+	// i don know how to do this better so im leaving it like this
+	let d = `<li class="sub">${n}</li>`;
+	opt.forEach((v, i) => {
+		if (v.title) {
+			d += `<li class="sub padded">${v.text.toUpperCase()}</li>`
+		} else {
+			d += `<li onclick="window.cm(${i})">${v.text}</li>`
+		}
+	});
+
+	ctxmenu.innerHTML = d;
+
+	$('sink').classList.add('visible');
+	ctxmenu.scrollTop = 0;
+
+	const width = ctxmenu.offsetWidth;
+	const height = ctxmenu.offsetHeight;
+	let x = mx;
+	let y = my + 8;
+	if (x + width + cmpadding > window.innerWidth) {
+		x = window.innerWidth - width - cmpadding;
+	}
+	if (y + height + cmpadding > window.innerHeight) {
+		y = window.innerHeight - height - cmpadding;
+	}
+	x = Math.max(cmpadding, x);
+	y = Math.max(cmpadding, y);
+
+	ctxmenu.style.left = `${Math.floor(x)}px`;
+	ctxmenu.style.top = `${Math.floor(y)}px`;
+}
+
+function hideContextMenu() {
+	$('sink').classList.remove('visible');
+}
 
 const explorerRandom = [];
 function drawExplorer(delta) {
@@ -347,17 +413,43 @@ function drawExplorer(delta) {
 		const current = explorer[s];
 		if (current) {
 			const offset = current.level;
-			let y = (s - start) * 24 + yoffset;
+			const y = (s - start) * 24 + yoffset;
+			const hover = em && (emy > y && emy < y + 24);
+
 			if (explorerRandom[s] === undefined) explorerRandom[s] = Math.floor(Math.random() * 3);
 			if (explorerAmt[s] === undefined) explorerAmt[s] = 0;
-			if (explorerSelected === s) {
+
+			if (hover) {
+				if (erc) {
+					showContextMenu([
+						{
+							text: "Insert element...",
+							func: () => {
+								alert('and then you insert something (test)')
+							}
+						},
+						{
+							text: "explorer",
+							title: true,
+						},
+						{
+							text: "Scroll to selected element",
+							func: () => {
+								alert('and then you something (test)')
+							}
+						},
+					], `editing ${current.target.name}`);
+					erc = false;
+				}
+			}
+			if (currentObject === current.target) {
 				explorerAmt[s] = lerp(explorerAmt[s], 2, t);
 			} else {
-				if (em && (emy > y && emy < y + 24)) {
+				if (hover) {
 					explorerAmt[s] = lerp(explorerAmt[s], 1, t);
 					if (ec) {
+						currentObject = current.target;
 						ec = false;
-						explorerSelected = s;
 					}
 				} else {
 					explorerAmt[s] = lerp(explorerAmt[s], 0, t);
@@ -376,6 +468,7 @@ function drawExplorer(delta) {
 	}
 	ectx.fillStyle = "#444";
 	ectx.fillRect(width - 2, 0, 2, height);
+	erc = false;
 	ec = false;
 }
 

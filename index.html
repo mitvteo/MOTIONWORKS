@@ -21,6 +21,10 @@
 			width: 100vw;
 		}
 
+		* {
+			font-family: 'DM Sans';
+		}
+
 		/* canvas {
 		} */
 
@@ -38,11 +42,77 @@
 			width: 100%;
 			flex-direction: row;
 		}
+
+		#ctxmenu {
+			user-select: none;
+			position: fixed;
+			width: 16rem;
+			color: #fff;
+			background: #222;
+			border: 2px solid #444;
+			overflow-y: auto;
+			border-radius: 0.5rem;
+			padding: 0.25rem 0;
+			margin: 0;
+			list-style: none;
+			z-index: 100;
+			box-shadow: 0 0 6px #0008;
+			pointer-events: none;
+			transform: translateY(1rem);
+			opacity: 0;
+			transition: transform 0.2s cubic-bezier(0.215, 0.610, 0.355, 1), opacity 0.2s cubic-bezier(0.215, 0.610, 0.355, 1);
+		}
+
+		#sink.visible #ctxmenu {
+			pointer-events: all;
+			transform: translateY(0);
+			opacity: 1;
+		}
+
+		ul li {
+			padding: 0 0.5rem;
+		}
+
+		ul li:not(.sub) {
+			cursor: pointer;
+			background: #fff0;
+			transition: background 0.1s cubic-bezier(0.215, 0.610, 0.355, 1);
+		}
+
+		ul li:not(.sub):hover {
+			background: #fff1;
+		}
+
+		ul .sub {
+			color: #888;
+			font-size: 0.75rem;
+		}
+
+		ul .sub.padded {
+			margin-top: 0.75rem;
+		}
+
+		#sink {
+			pointer-events: none;
+			position: fixed;
+			width: 100vw;
+			height: 100vh;
+			z-index: 99;
+		}
+
+		#sink.visible {
+			pointer-events: all;
+		}
 	</style>
 	<script src="main.js" defer></script>
 </head>
 
 <body>
+	<div id="sink">
+		<ul id="ctxmenu">
+			<li>asdf</li>
+		</ul>
+	</div>
 	<div class="vertical">
 		<div class="horizontal" id="top">
 			<canvas id="explorer"></canvas>
