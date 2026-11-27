@@ -50,6 +50,7 @@
 			color: #fff;
 			background: #222;
 			border: 2px solid #444;
+			overflow-x: hidden;
 			overflow-y: auto;
 			border-radius: 0.5rem;
 			padding: 0.25rem 0;
@@ -78,6 +79,15 @@
 			filter: blur(0px);
 		}
 
+		ul input {
+			background: #222;
+			color: #fff;
+			border: none;
+			outline: none;
+			width: 15rem;
+			margin: 0 0.5rem 0.25rem 0.5rem;
+		}
+
 		ul li {
 			padding: 0 0.5rem;
 		}
@@ -90,6 +100,18 @@
 
 		ul li:not(.sub):hover {
 			background: #fff1;
+		}
+
+		ul li:not(.sub) .hover {
+			opacity: 0;
+			display: inline-block;
+			margin: 0 0.75rem;
+			transform: translateX(-1rem);
+			transition: transform 0.2s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+		}
+		ul li:not(.sub):hover .hover {
+			transform: translateX(0);
+			opacity: 0.3;
 		}
 
 		ul .sub {
@@ -120,6 +142,10 @@
 	<div id="sink">
 		<ul id="cm1" class="ctxmenu"></ul>
 		<ul id="cm2" class="ctxmenu"></ul>
+		<ul id="text" class="ctxmenu">
+			<li class="sub" id="texttitle"></li>
+			<input type="text" id="textinput">
+		</ul>
 	</div>
 	<div class="vertical">
 		<div class="horizontal" id="top">

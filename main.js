@@ -1,4 +1,8 @@
-'use strict';
+'use strict'; // hi zamu
+
+// honestly most of the math logic i make and then i cant remember the reasoning behind
+// why they are structured
+// im sorry to anyone reading my math ;-;
 
 const elements = new Map();
 
@@ -25,7 +29,7 @@ const ectx = eCanvas.getContext('2d');
 
 const audio = new AudioContext();
 
-let bg = "#0f0";
+let bg = "#fff";
 
 let keyframes = [];
 let currentObject = null;
@@ -50,7 +54,8 @@ const icons = {};
 	"element",
 	"shape",
 	"text",
-	"frame"
+	"frame",
+	"anchor"
 ].forEach(v => {
 	for (let i = 0; i < 3; i++) {
 		const img = new Image(128, 128);
@@ -150,6 +155,7 @@ const ClassType = Object.freeze({
 	Shape: 1,
 	Text: 2,
 	Frame: 3,
+	Anchor: 4,
 });
 
 const MapClassType = invertEnum(ClassType);
@@ -158,7 +164,8 @@ const IconMap = Object.freeze({
 	0: 'camera',
 	1: 'shape',
 	2: 'text',
-	3: 'frame'
+	3: 'frame',
+	4: 'anchor',
 });
 
 // enums cause they lowkey cool
@@ -180,6 +187,12 @@ const KeyframeType = Object.freeze({
 	// circle
 	ArcStart: 11,
 	ArcEnd: 12,
+
+	// text
+	TypeOut: 13,
+
+	// anchor
+	Scale: 14,
 });
 
 const BlendMode = Object.freeze({
@@ -288,6 +301,10 @@ class ExplorerLabel {
 	}
 }
 
+const config = {
+	showTimelineBeats: true,
+};
+
 const explorerAmt = [];
 const explorer = [];
 let explorerScroll = 0;
@@ -320,15 +337,23 @@ function parseExplorer() {
 
 let mx = 0;
 let my = 0;
+let md = false;
 
 document.addEventListener('mousemove', e => {
 	mx = e.clientX;
 	my = e.clientY;
 });
+document.addEventListener('mousedown', e => md = true);
+document.addEventListener('mouseup', e => md = false);
 
 const keysDown = new Set();
 
 document.addEventListener('keydown', e => {
+	if (e.target.tagName === 'INPUT' ||
+		e.target.tagName === 'TEXTAREA' ||
+		e.target.tagName === 'SELECT' ||
+		e.target.isContentEditable) return;
+
 	if (keysDown.has(e.code)) return;
 	keysDown.add(e.code);
 
@@ -450,11 +475,19 @@ parseExplorer();
 $('sink').addEventListener('mouseup', e => {
 	if (e.target === $('sink')) {
 		hideContextMenu();
+		hideTextInput();
 	}
 });
 $('sink').addEventListener('contextmenu', e => {
 	e.preventDefault();
 });
+
+$('textinput').addEventListener('keydown', e => {
+	if (e.code === 'Enter') {
+		hideTextInput();
+		textInputFunc($('textinput').value);
+	}
+})
 
 let cmoptions = null;
 window.cm = function (i) {
@@ -466,6 +499,48 @@ const cmpadding = 12;
 let lastmx = 0;
 let lastmy = 0;
 let lastUsedCM = false;
+
+function getMenuPosition(width, height, noMove) {
+	let x = mx;
+	let y = my + 8;
+	if (noMove) {
+		x = lastmx;
+		y = lastmy + 8;
+	} else {
+		lastmx = mx;
+		lastmy = my;
+	}
+	if (x + width + cmpadding > window.innerWidth) {
+		x = window.innerWidth - width - cmpadding;
+	}
+	if (y + height + cmpadding > window.innerHeight) {
+		y = window.innerHeight - height - cmpadding;
+	}
+	x = Math.max(cmpadding, x);
+	y = Math.max(cmpadding, y);
+	return [x, y];
+}
+
+let textInputFunc = null;
+function showTextInput(func, n, noMove) {
+	const ctxmenu = $('text');
+	ctxmenu.classList.add('visible');
+	textInputFunc = func;
+
+	n = n.toUpperCase() ?? "OPTIONS";
+	$('texttitle').innerText = n;
+	$('textinput').value = "";
+	$('textinput').focus();
+
+	$('sink').classList.add('visible');
+
+	const width = ctxmenu.offsetWidth;
+	const height = ctxmenu.offsetHeight;
+	const [x, y] = getMenuPosition(width, height, noMove);
+
+	ctxmenu.style.left = `${Math.floor(x)}px`;
+	ctxmenu.style.top = `${Math.floor(y)}px`;
+}
 
 function showContextMenu(opt, n, noMove) {
 	lastUsedCM = !lastUsedCM;
@@ -494,23 +569,7 @@ function showContextMenu(opt, n, noMove) {
 
 	const width = ctxmenu.offsetWidth;
 	const height = ctxmenu.offsetHeight;
-	let x = mx;
-	let y = my + 8;
-	if (noMove) {
-		x = lastmx;
-		y = lastmy + 8;
-	} else {
-		lastmx = mx;
-		lastmy = my;
-	}
-	if (x + width + cmpadding > window.innerWidth) {
-		x = window.innerWidth - width - cmpadding;
-	}
-	if (y + height + cmpadding > window.innerHeight) {
-		y = window.innerHeight - height - cmpadding;
-	}
-	x = Math.max(cmpadding, x);
-	y = Math.max(cmpadding, y);
+	const [x, y] = getMenuPosition(width, height, noMove);
 
 	ctxmenu.style.left = `${Math.floor(x)}px`;
 	ctxmenu.style.top = `${Math.floor(y)}px`;
@@ -523,11 +582,19 @@ function hideContextMenu() {
 	currentRightClickedObject = null;
 }
 
+function hideTextInput() {
+	$('sink').classList.remove('visible');
+	const ctxmenu = $('text');
+	ctxmenu.classList.remove('visible');
+	$('textinput').blur();
+	currentRightClickedObject = null;
+}
+
 function chooseElement(parent) {
 	const opts = [];
 	currentRightClickedObject = parent;
 
-	['Shape', 'Text', 'Frame'].forEach(v => {
+	['Shape', 'Text', 'Frame', 'Anchor'].forEach(v => {
 		opts.push({
 			text: `Insert ${v}`,
 			func: () => {
@@ -585,8 +652,16 @@ function drawExplorer(delta) {
 					showContextMenu([
 						{
 							text: `Insert element into "${current.target.name}"`,
+							func: () => chooseElement(current.target),
+						},
+						{
+							text: "Rename element",
 							func: () => {
-								chooseElement(current.target);
+								currentRightClickedObject = current.target;
+								showTextInput(t => {
+									current.target.name = t;
+									parseExplorer();
+								}, `Rename ${current.target.name} to...`, true);
 							}
 						},
 						{
@@ -603,22 +678,16 @@ function drawExplorer(delta) {
 						},
 						{
 							text: "Scroll to selected element",
-							func: () => {
-								scrollToSelected();
-							},
+							func: scrollToSelected,
 							hidden: !currentObject
 						},
 						{
 							text: "Scroll to top",
-							func: () => {
-								explorerTargetScroll = -5;
-							},
+							func: () => explorerTargetScroll = -5,
 						},
 						{
 							text: "Deselect",
-							func: () => {
-								currentObject = null;
-							},
+							func: () => currentObject = null,
 							hidden: !currentObject
 						},
 					], `editing ${current.target.name}`);
@@ -658,22 +727,16 @@ function drawExplorer(delta) {
 		showContextMenu([
 			{
 				text: "Scroll to selected element",
-				func: () => {
-					scrollToSelected();
-				},
+				func: () => scrollToSelected,
 				hidden: !currentObject
 			},
 			{
 				text: "Scroll to top",
-				func: () => {
-					explorerTargetScroll = -5;
-				},
+				func: () => explorerTargetScroll = -5,
 			},
 			{
 				text: "Deselect",
-				func: () => {
-					currentObject = null;
-				},
+				func: () => currentObject = null,
 				hidden: !currentObject
 			},
 		], "explorer");
@@ -725,6 +788,8 @@ let tks = 3;
 let kx = 0;
 let ks = 3;
 
+let selectedTime = 0;
+
 let timelineSnapping = 4;
 
 function changeTimelineSnap(button) {
@@ -764,37 +829,42 @@ function drawKeyframes(delta) {
 	const h2 = height / 2;
 	for (let i = 0; i < (waveformWidth / waveformWidthMult); i++) {
 		for (let j = 0; j < waveformWidthMult; j++) {
+			const pos = (i * waveformWidthMult + j) + 0.5;
 			// honestly the logic here is jank but im too lazy to simplify it 
 			// (i was messing around with the numbers to get it to look right)
-			kctx.moveTo((i * waveformWidthMult + j) + 0.5, Math.floor((Math.max(top[i], bottom[i - 1]) + 1) * h1 + h2));
-			kctx.lineTo((i * waveformWidthMult + j) + 0.5, Math.floor((Math.min(bottom[i], top[i - 1]) - 1) * h1 + h2));
+			kctx.moveTo(pos, Math.floor((Math.max(top[i], bottom[i - 1]) + 1) * h1 + h2));
+			kctx.lineTo(pos, Math.floor((Math.min(bottom[i], top[i - 1]) - 1) * h1 + h2));
 		}
 	}
 	kctx.strokeStyle = "#444";
 	kctx.lineWidth = 1;
 	kctx.stroke();
-	kctx.beginPath();
-	const ms = (60 / project.bpm);
-	for (let i = Math.max(Math.floor(kx / ms), 0); i < Math.ceil((kx + ks) / ms); i++) {
-		kctx.moveTo((i * ms - kx) / ks * width, 0);
-		kctx.lineTo((i * ms - kx) / ks * width, height);
-	}
-	kctx.strokeStyle = "#bbb8";
-	kctx.lineWidth = 2;
-	kctx.stroke();
-	if ((ms / timelineSnapping) / ks > 0.0025) {
+	if (config.showTimelineBeats) {
 		kctx.beginPath();
-		for (let i = Math.max(Math.floor(kx / (ms / timelineSnapping)), 0); i < Math.ceil((kx + ks) / (ms / timelineSnapping)); i++) {
-			kctx.moveTo((i * (ms / timelineSnapping) - kx) / ks * width, 0);
-			kctx.lineTo((i * (ms / timelineSnapping) - kx) / ks * width, height);
+		const ms = (60 / project.bpm);
+		for (let i = Math.max(Math.floor((kx - project.bpmOffset) / ms), 0); i < Math.ceil((kx - project.bpmOffset + ks) / ms); i++) {
+			const pos = (i * ms - kx + project.bpmOffset) / ks * width;
+			kctx.moveTo(pos, 0);
+			kctx.lineTo(pos, height);
 		}
-		kctx.strokeStyle = "#bbb2";
+		kctx.strokeStyle = "#bbb8";
 		kctx.lineWidth = 2;
-		kctx.globalAlpha = ease(0, ((ms / timelineSnapping) / ks - 0.0035) / 0.001) * 0.5;
 		kctx.stroke();
-		kctx.globalAlpha = 1;
+		const bms = (ms / timelineSnapping);
+		if (bms / ks > 0.0025) {
+			kctx.beginPath();
+			for (let i = Math.max(Math.floor((kx - project.bpmOffset) / bms), 0); i < Math.ceil(((kx - project.bpmOffset) + ks) / bms); i++) {
+				const pos = (i * bms - kx + project.bpmOffset) / ks * width;
+				kctx.moveTo(pos, 0);
+				kctx.lineTo(pos, height);
+			}
+			kctx.strokeStyle = "#bbb2";
+			kctx.lineWidth = 2;
+			kctx.globalAlpha = ease(0, (bms / ks - 0.0035) / 0.001) * 0.5;
+			kctx.stroke();
+			kctx.globalAlpha = 1;
+		}
 	}
-
 	const playhead = (timePosition - kx) / ks * width;
 	kctx.strokeStyle = "#8f8";
 	kctx.lineWidth = 4;
@@ -808,6 +878,7 @@ function drawKeyframes(delta) {
 	kctx.fillRect(0, 0, width, 2);
 	if (krc) {
 		krc = false;
+		selectedTime = tkx + (mx / kCanvas.clientWidth) * tks;
 		showContextMenu([
 			{
 				text: 'Reset viewport',
@@ -820,6 +891,61 @@ function drawKeyframes(delta) {
 				text: 'Change snapping',
 				func: changeTimelineSnap
 			},
+			{
+				text: `${config.showTimelineBeats ? 'Hide' : 'Show'} beat lines`,
+				func: () => config.showTimelineBeats = !config.showTimelineBeats,
+			},
+			{
+				text: 'audio options',
+				title: true,
+			},
+			{
+				text: "Set BPM...",
+				func: () => {
+					const approx = Math.round(project.bpm * 10) != project.bpm * 10;
+					const d = Math.round(project.bpm) != project.bpm;
+					showTextInput(t => {
+						const n = Number(t);
+						if (n && n === n) {
+							project.bpm = n;
+						} else { // nan/other
+							// TODO when adding notifs
+						}
+					}, `set bpm to... (current: ${approx ? "~" : ""}${(approx || d) ? project.bpm.toFixed(1) : Math.round(project.bpm)})`, true);
+				}
+			},
+			{
+				text: "Set beat offset...",
+				func: () => {
+					showContextMenu([
+						{
+							text: `Here <p class="hover">(${Math.round(selectedTime * 1000)} ms)</p>`,
+							func: () => {
+								project.bpmOffset = selectedTime;
+							}
+						},
+						{
+							text: `Back 1 beat <p class="hover">(${Math.round((selectedTime - 60 / project.bpm) * 1000)} ms)</p>`,
+							func: () => {
+								project.bpmOffset = selectedTime - 60 / project.bpm;
+							}
+						},
+						{
+							text: `Back n beats...`,
+							func: () => {
+								showTextInput(t => {
+									const n = Number(t);
+									if (n && n === n) {
+										project.bpmOffset = selectedTime - (60 / project.bpm) * Number(t);
+									} else { // nan/other
+										// TODO when adding notifs
+									}
+								}, "Back how many beats?", true)
+							}
+						}
+					], "set beat offset...", true);
+				}
+			}
 		], 'timeline');
 	}
 }
@@ -828,6 +954,12 @@ function drawViewport() {
 	const [width, height] = resize(main);
 	ctx.fillStyle = "#111";
 	ctx.fillRect(0, 0, width, height);
+
+	const scale = Math.min(width / project.resolution.w, height / project.resolution.h);
+	ctx.translate(width / 2, height / 2);
+	ctx.scale(scale, scale);
+	ctx.fillStyle = bg;
+	ctx.fillRect(-project.resolution.w / 2, -project.resolution.h / 2, project.resolution.w, project.resolution.h);
 }
 
 let cursor = null;
