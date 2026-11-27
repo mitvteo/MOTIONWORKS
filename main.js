@@ -23,6 +23,8 @@ const kctx = kCanvas.getContext('2d');
 const eCanvas = $('explorer');
 const ectx = eCanvas.getContext('2d');
 
+const audio = new AudioContext();
+
 let bg = "#0f0";
 
 let keyframes = [];
@@ -202,7 +204,9 @@ class Keyframe {
 const project = {
 	instances: [],
 	audio: null,
-	resolution: { w: 1920, h: 1080 }
+	resolution: { w: 1920, h: 1080 },
+	bpm: 60,
+	bpmOffset: 0,
 }
 class Instance {
 	/**
@@ -242,6 +246,7 @@ class Instance {
 	}
 
 	delete() {
+		if (currentObject == this) currentObject = null;
 		for (let i = this.children.length - 1; i >= 0; i--) {
 			this.children[i].delete();
 		}
@@ -321,11 +326,100 @@ document.addEventListener('mousemove', e => {
 	my = e.clientY;
 });
 
+const keysDown = new Set();
+
+document.addEventListener('keydown', e => {
+	if (keysDown.has(e.code)) return;
+	keysDown.add(e.code);
+
+	if (e.code == "Space") {
+		if (playing) {
+			stopAudio();
+		} else {
+			playAudio();
+		}
+	}
+});
+document.addEventListener('keyup', e => {
+	keysDown.delete(e.code);
+});
+
 let emx = 0;
 let emy = 0;
 let em = false;
 let ec = false;
 let erc = false;
+
+document.body.addEventListener('dragover', e => e.preventDefault());
+document.body.addEventListener('drop', async (e) => {
+	e.preventDefault();
+
+	let type = null;
+	const file = e.dataTransfer.files[0];
+	if (file && file.type.startsWith('audio/')) {
+		type = 'audio';
+	}
+
+	if (type === 'audio') {
+		try {
+			const arrayBuffer = await file.arrayBuffer();
+			const audioBuffer = await audio.decodeAudioData(arrayBuffer);
+			project.audio = audioBuffer;
+		} catch (err) {
+			// TODO when notifications are added
+		}
+	}
+});
+
+let startedAt = 0;
+let bgmStart = 0;
+let timePosition = 0;
+let playing = false;
+let bgm = null;
+
+function playAudio() {
+	playing = true;
+	startedAt = audio.currentTime;
+	if (project.audio) {
+		bgm = audio.createBufferSource();
+		bgm.buffer = project.audio;
+		bgm.connect(audio.destination)
+		bgm.start(audio.currentTime + 0.05, bgmStart);
+		startedAt = audio.currentTime + 0.05;
+	}
+}
+
+function stopAudio() {
+	playing = false;
+	if (!bgm) return;
+	bgm.stop();
+	bgm = null;
+}
+
+function getWaveform(start, end, length) {
+	const top = new Int8Array(length);
+	const bottom = new Int8Array(length);
+	if (project.audio) {
+		const data = project.audio.getChannelData(0);
+		const rate = project.audio.sampleRate;
+		for (let i = 0; i < length; i++) {
+			let max = -128;
+			let min = 127;
+
+			if (data[Math.floor((lerp(start, end, i / length)) * rate)] !== undefined) {
+				for (let j = 0; j < 100; j++) {
+					const sample = Math.floor((lerp(start, end, (i + (j / 100)) / length)) * rate);
+					const d = Math.round((data[sample] ?? 0) * 127);
+					max = Math.max(max, d);
+					min = Math.min(min, d);
+				}
+				top[i] = max;
+				bottom[i] = min;
+			}
+		}
+	}
+	return [top, bottom];
+}
 
 eCanvas.addEventListener('mouseenter', e => em = true);
 eCanvas.addEventListener('mouseleave', e => em = false);
@@ -368,11 +462,16 @@ window.cm = function (i) {
 	cmoptions[i].func();
 }
 
-const ctxmenu = $('ctxmenu');
 const cmpadding = 12;
 let lastmx = 0;
 let lastmy = 0;
+let lastUsedCM = false;
+
 function showContextMenu(opt, n, noMove) {
+	lastUsedCM = !lastUsedCM;
+	const ctxmenu = $(lastUsedCM ? 'cm1' : 'cm2');
+	ctxmenu.classList.add('visible');
+
 	cmoptions = opt;
 	n = n.toUpperCase() ?? "OPTIONS";
 
@@ -419,6 +518,8 @@ function showContextMenu(opt, n, noMove) {
 
 function hideContextMenu() {
 	$('sink').classList.remove('visible');
+	const ctxmenu = $(lastUsedCM ? 'cm1' : 'cm2');
+	ctxmenu.classList.remove('visible');
 	currentRightClickedObject = null;
 }
 
@@ -440,7 +541,6 @@ function chooseElement(parent) {
 
 function scrollToSelected() {
 	for (let i = 0; i < explorer.length; i++) {
-		console.log(explorer[i].target, currentObject)
 		if (explorer[i].target === currentObject) {
 			explorerTargetScroll = i - 4;
 			break;
@@ -479,11 +579,12 @@ function drawExplorer(delta) {
 			if (explorerAmt[s] === undefined) explorerAmt[s] = 0;
 
 			if (hover) {
+				cursor = "pointer"
 				if (erc) {
 					currentRightClickedObject = current.target;
 					showContextMenu([
 						{
-							text: "Insert element...",
+							text: `Insert element into "${current.target.name}"`,
 							func: () => {
 								chooseElement(current.target);
 							}
@@ -504,7 +605,21 @@ function drawExplorer(delta) {
 							text: "Scroll to selected element",
 							func: () => {
 								scrollToSelected();
-							}
+							},
+							hidden: !currentObject
+						},
+						{
+							text: "Scroll to top",
+							func: () => {
+								explorerTargetScroll = -5;
+							},
+						},
+						{
+							text: "Deselect",
+							func: () => {
+								currentObject = null;
+							},
+							hidden: !currentObject
 						},
 					], `editing ${current.target.name}`);
 					erc = false;
@@ -545,7 +660,21 @@ function drawExplorer(delta) {
 				text: "Scroll to selected element",
 				func: () => {
 					scrollToSelected();
-				}
+				},
+				hidden: !currentObject
+			},
+			{
+				text: "Scroll to top",
+				func: () => {
+					explorerTargetScroll = -5;
+				},
+			},
+			{
+				text: "Deselect",
+				func: () => {
+					currentObject = null;
+				},
+				hidden: !currentObject
 			},
 		], "explorer");
 		erc = false;
@@ -556,12 +685,143 @@ function drawExplorer(delta) {
 	ec = false;
 }
 
-function drawKeyframes() {
+let kmx = 0;
+let kmy = 0;
+let km = false;
+let kc = false;
+let krc = false;
+
+kCanvas.addEventListener('mouseenter', e => km = true);
+kCanvas.addEventListener('mouseleave', e => km = false);
+kCanvas.addEventListener('mousemove', e => {
+	const rect = kCanvas.getBoundingClientRect();
+
+	kmx = e.clientX - rect.left;
+	kmy = e.clientY - rect.top;
+});
+kCanvas.addEventListener('mousedown', e => {
+	if (e.button === 0) {
+		kc = true;
+	}
+});
+kCanvas.addEventListener('contextmenu', e => {
+	krc = true;
+	e.preventDefault();
+});
+
+kCanvas.addEventListener('wheel', e => {
+	if (e.ctrlKey) {
+		const target = kmx / kCanvas.clientWidth;
+		tkx += target * tks;
+		tks *= 2 ** (e.deltaY * (e.altKey ? 0.01 : 0.0015));
+		tkx -= target * tks;
+	} else {
+		tkx += e.deltaY * (e.altKey ? 0.01 : 0.002) * ks * 0.4;
+	}
+});
+
+let tkx = 0;
+let tks = 3;
+let kx = 0;
+let ks = 3;
+
+let timelineSnapping = 4;
+
+function changeTimelineSnap(button) {
+	const opts = [];
+
+	[1, 2, 3, 4, 5, 6, 7, 8, 16, 24, 32, 64].forEach(v => {
+		opts.push({
+			text: `${timelineSnapping === v ? "&gt; " : ""}Snap to ${v}/4`,
+			func: () => {
+				timelineSnapping = v;
+			}
+		});
+	});
+
+	showContextMenu(opts, `change snapping`, !button);
+}
+
+function drawKeyframes(delta) {
 	const [width, height] = resize(kCanvas);
+	const t = 1 - (0.775 ** (delta / 1000 * 60));
+
+	kx = lerp(kx, tkx, t);
+	ks = lerp(ks, tks, t);
+
+	if (tkx < -0.5) {
+		tkx = lerp(tkx, 0, t);
+	}
+
 	kctx.fillStyle = "#222";
 	kctx.fillRect(0, 0, width, height);
+	const waveformWidth = width;
+	const waveformWidthMult = 1;
+	const [top, bottom] = getWaveform(kx, kx + ks, waveformWidth / waveformWidthMult);
+	kctx.beginPath();
+	kctx.lineJoin = "bevel";
+	const h1 = 255 / height;
+	const h2 = height / 2;
+	for (let i = 0; i < (waveformWidth / waveformWidthMult); i++) {
+		for (let j = 0; j < waveformWidthMult; j++) {
+			// honestly the logic here is jank but im too lazy to simplify it 
+			// (i was messing around with the numbers to get it to look right)
+			kctx.moveTo((i * waveformWidthMult + j) + 0.5, Math.floor((Math.max(top[i], bottom[i - 1]) + 1) * h1 + h2));
+			kctx.lineTo((i * waveformWidthMult + j) + 0.5, Math.floor((Math.min(bottom[i], top[i - 1]) - 1) * h1 + h2));
+		}
+	}
+	kctx.strokeStyle = "#444";
+	kctx.lineWidth = 1;
+	kctx.stroke();
+	kctx.beginPath();
+	const ms = (60 / project.bpm);
+	for (let i = Math.max(Math.floor(kx / ms), 0); i < Math.ceil((kx + ks) / ms); i++) {
+		kctx.moveTo((i * ms - kx) / ks * width, 0);
+		kctx.lineTo((i * ms - kx) / ks * width, height);
+	}
+	kctx.strokeStyle = "#bbb8";
+	kctx.lineWidth = 2;
+	kctx.stroke();
+	if ((ms / timelineSnapping) / ks > 0.0025) {
+		kctx.beginPath();
+		for (let i = Math.max(Math.floor(kx / (ms / timelineSnapping)), 0); i < Math.ceil((kx + ks) / (ms / timelineSnapping)); i++) {
+			kctx.moveTo((i * (ms / timelineSnapping) - kx) / ks * width, 0);
+			kctx.lineTo((i * (ms / timelineSnapping) - kx) / ks * width, height);
+		}
+		kctx.strokeStyle = "#bbb2";
+		kctx.lineWidth = 2;
+		kctx.globalAlpha = ease(0, ((ms / timelineSnapping) / ks - 0.0035) / 0.001) * 0.5;
+		kctx.stroke();
+		kctx.globalAlpha = 1;
+	}
+
+	const playhead = (timePosition - kx) / ks * width;
+	kctx.strokeStyle = "#8f8";
+	kctx.lineWidth = 4;
+	kctx.beginPath();
+	kctx.moveTo(playhead, 0);
+	kctx.lineTo(playhead, height);
+	kctx.stroke();
+	kctx.fillStyle = "#8f82";
+	kctx.fillRect(0, 0, playhead, height);
 	kctx.fillStyle = "#444";
 	kctx.fillRect(0, 0, width, 2);
+	if (krc) {
+		krc = false;
+		showContextMenu([
+			{
+				text: 'Reset viewport',
+				func: () => {
+					tks = 3;
+					tkx = 0;
+				}
+			},
+			{
+				text: 'Change snapping',
+				func: changeTimelineSnap
+			},
+		], 'timeline');
+	}
 }
 
 function drawViewport() {
@@ -570,15 +830,28 @@ function drawViewport() {
 	ctx.fillRect(0, 0, width, height);
 }
 
+let cursor = null;
 let lastFrame = performance.now();
 function draw() {
 	const now = performance.now();
 	const delta = now - lastFrame;
 	lastFrame = now;
+
+	if (audio.currentTime > startedAt && playing) {
+		timePosition = bgmStart + (audio.currentTime - startedAt);
+	} else {
+		timePosition = bgmStart;
+	}
+
+	cursor = 'default';
+
 	applyLayout();
 	drawViewport();
-	drawKeyframes();
+	drawKeyframes(delta);
 	drawExplorer(delta);
+
+	document.body.style.cursor = cursor;
+
 	requestAnimationFrame(draw);
 }
 
