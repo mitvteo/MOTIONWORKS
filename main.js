@@ -196,6 +196,8 @@ const KeyframeType = Object.freeze({
 	Scale: 15,
 });
 
+const MapKeyframeType = invertEnum(KeyframeType);
+
 const PropertyTypes = (() => {
 	const PropertyTypesBases = {
 		object: [0, 1, 2],
@@ -665,6 +667,24 @@ function scrollToSelected() {
 	}
 }
 
+function swap(t, a, b) {
+	[t[a], t[b]] = [t[b], t[a]];
+}
+
+function getChildN(inst) {
+	const parent = inst.parent;
+	if (!parent) return 0; // must be root, and only 1 root is present at all times
+	for (let i = 0; i < parent.children.length; i++) {
+		const v = parent.children[i];
+		if (v === inst) {
+			return i;
+		}
+	}
+
+	// its not supposed to get here AT ALL IN ANY CASE, but this error is here just in case
+	throw new Error('unknown child number');
+}
+
 const explorerRandom = [];
 function drawExplorer(delta) {
 	const t = 1 - (0.775 ** (delta / 1000 * 60));
@@ -699,6 +719,7 @@ function drawExplorer(delta) {
 				cursor = "pointer"
 				if (erc) {
 					currentRightClickedObject = current.target;
+					const childN = getChildN(current.target);
 					showContextMenu([
 						{
 							text: `Insert element into "${current.target.name}"`,
@@ -721,6 +742,47 @@ function drawExplorer(delta) {
 								parseExplorer();
 							},
 							hidden: current.target.classType === ClassType.Root
+						},
+						{
+							text: "priority",
+							title: true,
+							hidden: !current.target.parent || current.target.parent.children.length === 1
+						},
+						{
+							text: "Move up",
+							func: () => {
+								swap(current.target.parent.children, childN, childN - 1);
+								parseExplorer();
+							},
+							hidden: childN === 0
+						},
+						{
+							text: "Move to top",
+							func: () => {
+								for (let i = childN; i > 0; i--) {
+									swap(current.target.parent.children, i, i - 1);
+								}
+								parseExplorer();
+							},
+							hidden: childN === 0
+						},
+						{
+							text: "Move down",
+							func: () => {
+								swap(current.target.parent.children, childN, childN + 1);
+								parseExplorer();
+							},
+							hidden: !current.target.parent || current.target.parent.children.length - 1 === childN
+						},
+						{
+							text: "Move to bottom",
+							func: () => {
+								for (let i = childN; i < current.target.parent.children.length; i--) {
+									swap(current.target.parent.children, i, i + 1);
+								}
+								parseExplorer();
+							},
+							hidden: !current.target.parent || current.target.parent.children.length - 1 === childN
 						},
 						{
 							text: "explorer",
@@ -901,7 +963,7 @@ function drawKeyframes(delta) {
 
 	kctx.fillStyle = "#222";
 	kctx.fillRect(0, 0, width, height);
-	const keyframeTitleWidth = width * 0.2;
+	const keyframeTitleWidth = width * 0.1;
 	const waveformWidth = width - keyframeTitleWidth;
 	const waveformWidthMult = config.waveformResolution;
 	const [top, bottom] = getWaveform(kx, kx + ks, waveformWidth / waveformWidthMult);
@@ -981,8 +1043,36 @@ function drawKeyframes(delta) {
 		kctx.globalAlpha = 1;
 		kctx.strokeRect(metroStart + offset, scaleMult * 0.2, scaleMult * 0.6, scaleMult * 0.6);
 	}
+	const tracks = currentObject ? PropertyTypes[currentObject.classType] : null;
+	let hoveredTrack = tracks && km && Math.floor((kmy - 20) / 32 + 1);
+	window.hoveredTrack = hoveredTrack;
+	if (hoveredTrack && hoveredTrack > tracks.length) {
+		hoveredTrack = false;
+	}
+	if (tracks) {
+		tracks.forEach((p, i) => {
+			if (hoveredTrack - 1 === i) {
+				kctx.fillStyle = "#fff1";
+				kctx.fillRect(0, i * 32 + 20, width, 32);
+			}
+		});
+	}
 	kctx.fillStyle = "#222";
 	kctx.fillRect(0, 0, keyframeTitleWidth, height);
+	kctx.font = '16px "DM Sans"';
+	kctx.textBaseline = "middle";
+	kctx.textAlign = "left";
+	if (tracks) {
+		tracks.forEach((p, i) => {
+			if (hoveredTrack - 1 === i) {
+				kctx.fillStyle = "#fff1";
+				kctx.fillRect(0, i * 32 + 20, keyframeTitleWidth, 32);
+			}
+			kctx.fillStyle = (hoveredTrack && i !== hoveredTrack - 1) ? "#fff8" : "#fff";
+			kctx.fillText(MapKeyframeType[p], 4, (i + 0.5) * 32 + 20, keyframeTitleWidth);
+		});
+	}
+
 	kctx.fillStyle = "#444";
 	kctx.fillRect(0, 0, width, 2);
 	kctx.fillRect(keyframeTitleWidth - 2, 0, 2, height);
