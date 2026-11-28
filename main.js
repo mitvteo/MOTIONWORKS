@@ -3,9 +3,19 @@
 // honestly most of the math logic i make and then i cant remember the reasoning behind
 // why they are structured
 // im sorry to anyone reading my math ;-;
+// same for code im sorry for the spaghetti code
+
+// dear reviewers, can yall find a way to market my app maybe idk
+// just asking i spent so long on this pleaseeeeeeeeeeeeeeeee
+// i mean it would lowkey be a waste if i kept this too myself......
+// its ok if not just like im asking kindly
+
+// all comments were wrote during coder's block if thats even a thing (i got adhd soryyyy)
+// except for the type annotations obviously they are so my little vscode can autocomplete easier
 
 const elements = new Map();
 
+// MAYBE this is more efficient idk i wrote this near the start and now im using it
 const $ = id => {
 	if (elements.has(id)) return elements.get(id);
 	const el = document.getElementById(id);
@@ -15,6 +25,7 @@ const $ = id => {
 	}
 }
 
+// day 583 of asking javascript to add Math.lerp (why doesnt it exist)
 const lerp = (a, b, t) => a * (1 - t) + b * t;
 
 /** @type {HTMLCanvasElement} */
@@ -35,6 +46,7 @@ let keyframes = [];
 let currentObject = null;
 let currentRightClickedObject = null;
 
+// haha enums youll find these later
 function invertEnum(a) {
 	const t = [];
 	for (const [i, v] of Object.entries(a)) {
@@ -49,6 +61,7 @@ const layout = {
 };
 
 const icons = {};
+// im too lazy to write all this code out so i will use a foreach loop
 [
 	"camera",
 	"element",
@@ -65,6 +78,7 @@ const icons = {};
 	}
 });
 
+// a REALLY GOOD easing library i just copy and paste between projects
 const easing = {};
 {
 	function merge(x, a, b) {
@@ -136,6 +150,8 @@ function ease(a, n) {
 	return easing[a](Math.min(Math.max(n, 0), 1));
 }
 
+// enums cause they lowkey cool
+
 const EasingType = Object.freeze({
 	Linear: 0,
 	QuadIn: 1, QuadOut: 2, QuadInOut: 3, QuadOutIn: 4,
@@ -168,7 +184,6 @@ const IconMap = Object.freeze({
 	4: 'anchor',
 });
 
-// enums cause they lowkey cool
 const KeyframeType = Object.freeze({
 	PositionX: 0,
 	PositionY: 1,
@@ -198,6 +213,8 @@ const KeyframeType = Object.freeze({
 
 const MapKeyframeType = invertEnum(KeyframeType);
 
+// is this how i should be doing stuff like this where its generated (im too lazy to 
+// write all the stuff out as predetermined)
 const PropertyTypes = (() => {
 	const PropertyTypesBases = {
 		object: [0, 1, 2],
@@ -249,6 +266,9 @@ class Keyframe {
 	}
 }
 
+// ignore how is messy and im not bothered to organize it
+// theres better stuff to do like actually working on features
+// and writing comments
 const project = {
 	instances: [],
 	audio: null,
@@ -256,6 +276,7 @@ const project = {
 	bpm: 60,
 	bpmOffset: 0,
 }
+
 class Instance {
 	/**
 	 * @param {Instance} parent - the instance the created instance is parented to
@@ -291,6 +312,28 @@ class Instance {
 			this.name = "Root";
 		}
 		project.instances.push(this);
+	}
+
+	draw() {
+		// TODO after making keyframes detect if current time is in range
+		// if not dont render
+
+		// i think ctx.save() SUCKS!!!! because it saves everything
+		// and thats not good memory wise.... and this is all i need
+		const oldTransform = ctx.getTransform();
+
+		switch (this.classType) { // i still gotta draw myself
+			// TODO when i wake up tomorrow
+			// time crunch sucks why did i choose to do this with only almost 1 week left
+		}
+
+		// while we are in this transform lets just draw every child so it 
+		// lags less and they should inherit parent position anyway
+		// hope nothing bad and unexpected results from this (foreshadowing?)
+		this.children.forEach(c => {
+			c.draw();
+		});
+		ctx.setTransform(oldTransform);
 	}
 
 	delete() {
@@ -368,6 +411,7 @@ function parseExplorerChildren(inst, level) {
 	});
 }
 
+// woah nested stuff it works REALLY WELL
 function parseExplorer() {
 	parseExplorerIndex = 0;
 	explorer.length = 0;
@@ -388,6 +432,8 @@ document.addEventListener('mouseup', e => md = false);
 const keysDown = new Set();
 
 document.addEventListener('keydown', e => {
+	// had to look this up
+	// why is nothing intuitive and autocompleted here
 	if (e.target.tagName === 'INPUT' ||
 		e.target.tagName === 'TEXTAREA' ||
 		e.target.tagName === 'SELECT' ||
@@ -397,6 +443,7 @@ document.addEventListener('keydown', e => {
 	keysDown.add(e.code);
 
 	if (e.code == "Space") {
+		// simple enough
 		if (playing) {
 			stopAudio();
 		} else {
@@ -498,6 +545,10 @@ function getWaveform(start, end, length) {
 	return [top, bottom];
 }
 
+// youll find a code block like this 2 more times
+// i dont wanna think too much about how to handle
+// cross canvas stuff so this is lowk copy and
+// pasted with different varfiables
 eCanvas.addEventListener('mouseenter', e => em = true);
 eCanvas.addEventListener('mouseleave', e => em = false);
 eCanvas.addEventListener('mousemove', e => {
@@ -520,6 +571,9 @@ eCanvas.addEventListener('wheel', e => {
 	explorerTargetScroll += e.deltaY * 0.03;
 });
 
+// root! its like the 
+// blender cube except you cant 
+// delete it and its actually userful
 const root = new Instance(ClassType.Root);
 
 parseExplorer();
@@ -646,6 +700,7 @@ function chooseElement(parent) {
 	const opts = [];
 	currentRightClickedObject = parent;
 
+	// hardcoded cause it works
 	['Shape', 'Text', 'Frame', 'Anchor'].forEach(v => {
 		opts.push({
 			text: `Insert ${v}`,
@@ -682,6 +737,8 @@ function getChildN(inst) {
 	}
 
 	// its not supposed to get here AT ALL IN ANY CASE, but this error is here just in case
+	// a beam of light hits my pc or smth like that one sm64 speedrun
+	// orrrr my logic is just horrible.....
 	throw new Error('unknown child number');
 }
 
@@ -1189,6 +1246,8 @@ function drawViewport() {
 	ctx.scale(scale, scale);
 	ctx.fillStyle = bg;
 	ctx.fillRect(-project.resolution.w / 2, -project.resolution.h / 2, project.resolution.w, project.resolution.h);
+
+	root.draw();
 }
 
 let cursor = null;
