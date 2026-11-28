@@ -190,10 +190,43 @@ const KeyframeType = Object.freeze({
 
 	// text
 	TypeOut: 13,
+	LetterSpacing: 14,
 
 	// anchor
-	Scale: 14,
+	Scale: 15,
 });
+
+const PropertyTypes = (() => {
+	const PropertyTypesBases = {
+		object: [0, 1, 2],
+		ui: [3, 4, 5, 6, 7, 8, 9, 10],
+	}
+
+	const ClassTypeBases = {
+		0: ['object', 15],
+		1: ['object', 'ui'],
+		2: ['object', 'ui', 13, 14],
+		3: ['object', 'ui'],
+		4: ['object', 15]
+	}
+
+	const r = {};
+
+	for (const [i, v] of Object.entries(ClassTypeBases)) {
+		r[i] = [];
+		v.forEach(n => {
+			if (PropertyTypesBases[n]) {
+				PropertyTypesBases[n].forEach(p => {
+					r[i].push(p);
+				});
+			} else {
+				r[i].push(n);
+			}
+		});
+	}
+
+	return r;
+})();
 
 const BlendMode = Object.freeze({
 	None: 0,
@@ -303,6 +336,10 @@ class ExplorerLabel {
 
 const config = {
 	showTimelineBeats: true,
+	timelineSnapping: 4,
+	waveformFidelity: 100,
+	useRMS: false,
+	waveformResolution: 1,
 };
 
 const explorerAmt = [];
@@ -430,16 +467,29 @@ function getWaveform(start, end, length) {
 		for (let i = 0; i < length; i++) {
 			let max = -128;
 			let min = 127;
+			let lastSample = null;
+
+			if (config.useRMS) {
+				max = 0;
+			}
 
 			if (data[Math.floor((lerp(start, end, i / length)) * rate)] !== undefined) {
-				for (let j = 0; j < 100; j++) {
-					const sample = Math.floor((lerp(start, end, (i + (j / 100)) / length)) * rate);
-					const d = Math.round((data[sample] ?? 0) * 127);
-					max = Math.max(max, d);
-					min = Math.min(min, d);
+				for (let j = 0; j < config.waveformFidelity; j++) {
+					const sample = Math.floor((lerp(start, end, (i + (j / config.waveformFidelity)) / length)) * rate);
+					if (!config.useRMS) {
+						if (lastSample !== sample) {
+							lastSample = sample;
+							const d = Math.round((data[sample] ?? 0) * 127);
+							max = Math.max(max, d);
+							min = Math.min(min, d);
+						}
+					} else {
+						const d = (data[sample] ?? 0);
+						max += (d ** 2 * 255) / config.waveformFidelity;
+					}
 				}
 				top[i] = max;
-				bottom[i] = min;
+				bottom[i] = config.useRMS ? -max : min;
 			}
 		}
 	}
@@ -773,8 +823,11 @@ kCanvas.addEventListener('contextmenu', e => {
 });
 
 kCanvas.addEventListener('wheel', e => {
+	const width = kCanvas.clientWidth;
+	const keyframeTitleWidth = width * 0.2;
+	const waveformWidth = width - keyframeTitleWidth;
 	if (e.ctrlKey) {
-		const target = kmx / kCanvas.clientWidth;
+		const target = (kmx - keyframeTitleWidth) / waveformWidth;
 		tkx += target * tks;
 		tks *= 2 ** (e.deltaY * (e.altKey ? 0.01 : 0.0015));
 		tkx -= target * tks;
@@ -790,21 +843,49 @@ let ks = 3;
 
 let selectedTime = 0;
 
-let timelineSnapping = 4;
-
 function changeTimelineSnap(button) {
 	const opts = [];
 
 	[1, 2, 3, 4, 5, 6, 7, 8, 16, 24, 32, 64].forEach(v => {
 		opts.push({
-			text: `${timelineSnapping === v ? "&gt; " : ""}Snap to ${v}/4`,
+			text: `${config.timelineSnapping === v ? "&gt; " : ""}Snap to ${v}/4`,
 			func: () => {
-				timelineSnapping = v;
+				config.timelineSnapping = v;
 			}
 		});
 	});
 
 	showContextMenu(opts, `change snapping`, !button);
+}
+
+function changeWaveformFidelity(button) {
+	const opts = [];
+
+	[25, 50, 100, 200, 400, 800].forEach(v => {
+		opts.push({
+			text: `${config.waveformFidelity === v ? "&gt; " : ""} ${v} samples/px`,
+			func: () => {
+				config.waveformFidelity = v;
+			}
+		});
+	});
+
+	showContextMenu(opts, `change waveform fidelity`, !button);
+}
+
+function changeWaveformResolution(button) {
+	const opts = [];
+
+	[0.5, 1, 2, 4].forEach(v => {
+		opts.push({
+			text: `${config.waveformResolution === v ? "&gt; " : ""} ${1 / v}x resolution`,
+			func: () => {
+				config.waveformResolution = v;
+			}
+		});
+	});
+
+	showContextMenu(opts, `change waveform resolution`, !button);
 }
 
 function drawKeyframes(delta) {
@@ -820,8 +901,9 @@ function drawKeyframes(delta) {
 
 	kctx.fillStyle = "#222";
 	kctx.fillRect(0, 0, width, height);
-	const waveformWidth = width;
-	const waveformWidthMult = 1;
+	const keyframeTitleWidth = width * 0.2;
+	const waveformWidth = width - keyframeTitleWidth;
+	const waveformWidthMult = config.waveformResolution;
 	const [top, bottom] = getWaveform(kx, kx + ks, waveformWidth / waveformWidthMult);
 	kctx.beginPath();
 	kctx.lineJoin = "bevel";
@@ -829,7 +911,7 @@ function drawKeyframes(delta) {
 	const h2 = height / 2;
 	for (let i = 0; i < (waveformWidth / waveformWidthMult); i++) {
 		for (let j = 0; j < waveformWidthMult; j++) {
-			const pos = (i * waveformWidthMult + j) + 0.5;
+			const pos = (i * waveformWidthMult + j) + 0.5 + keyframeTitleWidth;
 			// honestly the logic here is jank but im too lazy to simplify it 
 			// (i was messing around with the numbers to get it to look right)
 			kctx.moveTo(pos, Math.floor((Math.max(top[i], bottom[i - 1]) + 1) * h1 + h2));
@@ -839,22 +921,31 @@ function drawKeyframes(delta) {
 	kctx.strokeStyle = "#444";
 	kctx.lineWidth = 1;
 	kctx.stroke();
+	const ms = (60 / project.bpm);
+	const bms = (ms / config.timelineSnapping);
 	if (config.showTimelineBeats) {
 		kctx.beginPath();
-		const ms = (60 / project.bpm);
+		kctx.font = '16px "DM Sans"';
+		kctx.textBaseline = "top";
+		kctx.textAlign = "left";
+		kctx.fillStyle = "#bbb8";
+		kctx.globalAlpha = ease(0, (ms / ks - 0.015) / 0.005) * 1;
 		for (let i = Math.max(Math.floor((kx - project.bpmOffset) / ms), 0); i < Math.ceil((kx - project.bpmOffset + ks) / ms); i++) {
-			const pos = (i * ms - kx + project.bpmOffset) / ks * width;
+			const pos = (i * ms - kx + project.bpmOffset) / ks * waveformWidth + keyframeTitleWidth;
 			kctx.moveTo(pos, 0);
 			kctx.lineTo(pos, height);
+			if ((ms / ks) > 0.01) {
+				kctx.fillText(i + 1, pos + 4, 4);
+			}
 		}
+		kctx.globalAlpha = 1;
 		kctx.strokeStyle = "#bbb8";
 		kctx.lineWidth = 2;
 		kctx.stroke();
-		const bms = (ms / timelineSnapping);
 		if (bms / ks > 0.0025) {
 			kctx.beginPath();
 			for (let i = Math.max(Math.floor((kx - project.bpmOffset) / bms), 0); i < Math.ceil(((kx - project.bpmOffset) + ks) / bms); i++) {
-				const pos = (i * bms - kx + project.bpmOffset) / ks * width;
+				const pos = (i * bms - kx + project.bpmOffset) / ks * waveformWidth + keyframeTitleWidth;
 				kctx.moveTo(pos, 0);
 				kctx.lineTo(pos, height);
 			}
@@ -865,7 +956,7 @@ function drawKeyframes(delta) {
 			kctx.globalAlpha = 1;
 		}
 	}
-	const playhead = (timePosition - kx) / ks * width;
+	const playhead = (timePosition - kx) / ks * waveformWidth + keyframeTitleWidth;
 	kctx.strokeStyle = "#8f8";
 	kctx.lineWidth = 4;
 	kctx.beginPath();
@@ -874,11 +965,39 @@ function drawKeyframes(delta) {
 	kctx.stroke();
 	kctx.fillStyle = "#8f82";
 	kctx.fillRect(0, 0, playhead, height);
+	kctx.fillStyle = "#222";
+	const metrowidth = 4;
+	const scaleMult = height * 0.1;
+	const metroStart = width - metrowidth * scaleMult * 0.8;
+	kctx.fillRect(metroStart - scaleMult * 0.2, 0, metrowidth * scaleMult * 0.8 + scaleMult * 0.2, scaleMult);
+	kctx.fillStyle = "#fff8";
+	kctx.strokeStyle = "#fff8";
+	kctx.lineWidth = 1;
+	const beat = (timePosition - project.bpmOffset) * project.bpm / 60;
+	for (let i = 0; i < metrowidth; i++) {
+		const offset = scaleMult * (i * 0.8);
+		kctx.globalAlpha = (Math.floor(beat) % 4 === i && beat > 0) ? (1 - ease(10, beat % 1)) : 0;
+		kctx.fillRect(metroStart + offset, scaleMult * 0.2, scaleMult * 0.6, scaleMult * 0.6);
+		kctx.globalAlpha = 1;
+		kctx.strokeRect(metroStart + offset, scaleMult * 0.2, scaleMult * 0.6, scaleMult * 0.6);
+	}
+	kctx.fillStyle = "#222";
+	kctx.fillRect(0, 0, keyframeTitleWidth, height);
 	kctx.fillStyle = "#444";
 	kctx.fillRect(0, 0, width, 2);
+	kctx.fillRect(keyframeTitleWidth - 2, 0, 2, height);
+	if (kc) {
+		const mult = bms;
+		bgmStart = Math.max(Math.round((kx + ((mx - keyframeTitleWidth) / waveformWidth) * ks - project.bpmOffset) / mult) * mult + project.bpmOffset, 0);
+		if (playing) {
+			stopAudio();
+			playAudio();
+		}
+		kc = false;
+	}
 	if (krc) {
 		krc = false;
-		selectedTime = tkx + (mx / kCanvas.clientWidth) * tks;
+		selectedTime = Math.max(tkx + ((mx - keyframeTitleWidth) / waveformWidth) * tks, 0);
 		showContextMenu([
 			{
 				text: 'Reset viewport',
@@ -892,8 +1011,28 @@ function drawKeyframes(delta) {
 				func: changeTimelineSnap
 			},
 			{
+				text: 'performance',
+				title: true,
+			},
+			{
 				text: `${config.showTimelineBeats ? 'Hide' : 'Show'} beat lines`,
 				func: () => config.showTimelineBeats = !config.showTimelineBeats,
+			},
+			{
+				text: `${config.useRMS ? '> ' : ''}Use RMS waveform`,
+				func: () => config.useRMS = !config.useRMS
+			},
+			{
+				text: 'performance',
+				title: true,
+			},
+			{
+				text: 'Change waveform fidelity',
+				func: changeWaveformFidelity
+			},
+			{
+				text: 'Change waveform resolution',
+				func: changeWaveformResolution
 			},
 			{
 				text: 'audio options',
