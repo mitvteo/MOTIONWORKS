@@ -28,6 +28,7 @@ const $ = id => {
 // day 583 of asking javascript to add Math.lerp (why doesnt it exist)
 const lerp = (a, b, t) => a * (1 - t) + b * t;
 
+// i lvoe messy naming schemes!!
 /** @type {HTMLCanvasElement} */
 const main = $('main');
 const ctx = main.getContext('2d');
@@ -37,6 +38,9 @@ const kctx = kCanvas.getContext('2d');
 /** @type {HTMLCanvasElement} */
 const eCanvas = $('explorer');
 const ectx = eCanvas.getContext('2d');
+/** @type {HTMLCanvasElement} */
+const iCanvas = $('easing');
+const ictx = iCanvas.getContext('2d');
 
 const audio = new AudioContext();
 
@@ -44,6 +48,7 @@ let bg = "#fff";
 
 let keyframes = [];
 let currentObject = null;
+let currentKeyframe = null;
 let currentRightClickedObject = null;
 
 // haha enums youll find these later
@@ -57,7 +62,8 @@ function invertEnum(a) {
 
 const layout = {
 	keyframes: 30,
-	explorer: 20
+	explorer: 20,
+	inspector: 15,
 };
 
 const icons = {};
@@ -184,6 +190,13 @@ const IconMap = Object.freeze({
 	4: 'anchor',
 });
 
+const ShapeType = Object.freeze({
+	Square: 0,
+	Circle: 1,
+	Triangle: 2,
+	RightTriangle: 3,
+});
+
 const KeyframeType = Object.freeze({
 	PositionX: 0,
 	PositionY: 1,
@@ -209,6 +222,12 @@ const KeyframeType = Object.freeze({
 
 	// anchor
 	Scale: 15,
+
+	// any shape
+	OutlineR: 16,
+	OutlineG: 17,
+	OutlineB: 18,
+	OutlineAlpha: 19,
 });
 
 const MapKeyframeType = invertEnum(KeyframeType);
@@ -223,7 +242,7 @@ const PropertyTypes = (() => {
 
 	const ClassTypeBases = {
 		0: ['object', 15],
-		1: ['object', 'ui'],
+		1: ['object', 'ui', 16, 17, 18, 19],
 		2: ['object', 'ui', 13, 14],
 		3: ['object', 'ui'],
 		4: ['object', 15]
@@ -257,12 +276,32 @@ const BlendMode = Object.freeze({
 	Difference: 6,
 });
 
-class Keyframe {
-	constructor(time, type, value, easing) {
+class ElementKeyframe {
+	constructor(time, length, start, end, easing) {
 		this.time = time;
-		this.type = type;
-		this.value = value;
+		this.length = length;
+		this.start = start;
+		this.end = end;
 		this.easing = easing;
+	}
+}
+
+function getValue(track, time) {
+	let last = 0;
+	let lastTime = 0;
+	for (let i = 0; i < track.length; i++) {
+		/** @type {ElementKeyframe} */
+		const kf = track[i];
+
+		if (time > kf.time && time < kf.time + kf.length) {
+			const t = (time - kf.time) / kf.length;
+			return lerp(kf.start, kf.end, ease(kf.easing, t));
+		} else {
+			const passed = time - kf.time + kf.length;
+			if (passed > 0 && passed < lastTime) {
+				last = kf.end;
+			}
+		}
 	}
 }
 
@@ -277,6 +316,7 @@ const project = {
 	bpmOffset: 0,
 }
 
+let highlightedPosition = null;
 class Instance {
 	/**
 	 * @param {Instance} parent - the instance the created instance is parented to
@@ -285,6 +325,10 @@ class Instance {
 		this.classType = classType;
 		this.parent = parent ?? (classType === ClassType.Root ? undefined : root);
 		this.children = [];
+		this.keyframes = {};
+		PropertyTypes[classType].forEach(p => {
+			this.keyframes[p] = [];
+		});
 		this.name = Math.random().toString(36).slice(2, 10);
 		if (parent) {
 			parent.children.push(this);
@@ -311,6 +355,9 @@ class Instance {
 		if (classType === ClassType.Root) {
 			this.name = "Root";
 		}
+		if (classType === ClassType.Shape) {
+			this.shape = ShapeType.Square;
+		}
 		project.instances.push(this);
 	}
 
@@ -321,10 +368,45 @@ class Instance {
 		// i think ctx.save() SUCKS!!!! because it saves everything
 		// and thats not good memory wise.... and this is all i need
 		const oldTransform = ctx.getTransform();
+		const [x, y, r] = (() => {
+			return [0, 0, 0];
+		})();
+
+		ctx.translate(x, y);
+		ctx.rotate(r);
 
 		switch (this.classType) { // i still gotta draw myself
-			// TODO when i wake up tomorrow
-			// time crunch sucks why did i choose to do this with only almost 1 week left
+			case ClassType.Shape:
+				switch (this.shape) {
+					case ShapeType.Square:
+						const [w, h, r, g, b, a, ax, ay, or, og, ob, oa] = (() => {
+							return [900, 900, 127, 127, 127, 1, 0.5, 0.5, 0, 0, 0, 0];
+						})();
+
+						ctx.beginPath();
+						ctx.rect(w * -(1 - ax), h * -(1 - ay), w, h);
+						ctx.globalAlpha = a;
+						ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+						ctx.fill();
+						ctx.globalAlpha = oa;
+						ctx.fillStyle = `rgb(${or}, ${og}, ${ob})`;
+						ctx.stroke();
+						ctx.globalAlpha = 1;
+						break;
+				}
+				break;
+			case ClassType.Root:
+			case ClassType.Anchor:
+				const [s] = (() => {
+					return [1];
+				})();
+				ctx.scale(s, s);
+
+				if (currentObject === this) {
+					highlightedPosition = ctx.getTransform();
+				}
+
+				break;
 		}
 
 		// while we are in this transform lets just draw every child so it 
@@ -359,10 +441,13 @@ function applyLayout() {
 	kCanvas.style.width = "100%";
 	kCanvas.style.height = `${a}%`;
 	const b = Math.round(layout.explorer);
+	const c = Math.round(layout.inspector);
 	eCanvas.style.width = `${b}%`;
 	eCanvas.style.height = "100%";
-	main.style.width = `${100 - b}%`;
+	main.style.width = `${100 - b - c}%`;
 	main.style.height = "100%";
+	$('inspector').style.height = "100%";
+	$('inspector').style.width = `${c}%`;
 }
 
 function resize(canvas) {
@@ -686,6 +771,7 @@ function hideContextMenu() {
 	const ctxmenu = $(lastUsedCM ? 'cm1' : 'cm2');
 	ctxmenu.classList.remove('visible');
 	currentRightClickedObject = null;
+	rightClickedTrack = null;
 }
 
 function hideTextInput() {
@@ -694,6 +780,7 @@ function hideTextInput() {
 	ctxmenu.classList.remove('visible');
 	$('textinput').blur();
 	currentRightClickedObject = null;
+	rightClickedTrack = null;
 }
 
 function chooseElement(parent) {
@@ -922,6 +1009,7 @@ let kmy = 0;
 let km = false;
 let kc = false;
 let krc = false;
+let rightClickedTrack = null;
 
 kCanvas.addEventListener('mouseenter', e => km = true);
 kCanvas.addEventListener('mouseleave', e => km = false);
@@ -1102,17 +1190,68 @@ function drawKeyframes(delta) {
 	}
 	const tracks = currentObject ? PropertyTypes[currentObject.classType] : null;
 	let hoveredTrack = tracks && km && Math.floor((kmy - 20) / 32 + 1);
-	window.hoveredTrack = hoveredTrack;
 	if (hoveredTrack && hoveredTrack > tracks.length) {
 		hoveredTrack = false;
 	}
+	let addKeyframeAt = null;
 	if (tracks) {
+		kctx.beginPath();
+		const THEGOLDENSIGMA = Math.sqrt(2); // "i will save you" also the number to convert diagonals to axis because optimisation for diamond drawing :p
+		const otherfill = new Path2D();
 		tracks.forEach((p, i) => {
-			if (hoveredTrack - 1 === i) {
+			if ((rightClickedTrack ?? hoveredTrack) - 1 === i) {
 				kctx.fillStyle = "#fff1";
 				kctx.fillRect(0, i * 32 + 20, width, 32);
+
+				addKeyframeAt = Math.round((kx + ((mx - keyframeTitleWidth) / waveformWidth) * ks - project.bpmOffset) / bms) + 1;
 			}
+			kctx.save();
+			kctx.translate(keyframeTitleWidth, (i + 0.5) * 32 + 20);
+			kctx.rotate(Math.PI / 4);
+			currentObject.keyframes[p].forEach(k => {
+				const added2 = (1 - ease(10, (timePosition - k.time) / k.length)) * 8 + 8 - ease(10, (timePosition - k.time - k.length) / 0.5) * 8;
+				const added = timePosition > k.time ? added2 : 0;
+				const size = 20 + added;
+				const sizeDiag = size / THEGOLDENSIGMA;
+				
+				const pos = (k.time - kx) / ks * waveformWidth / THEGOLDENSIGMA;
+				const end = (k.time + k.length - kx) / ks * waveformWidth / THEGOLDENSIGMA;
+				kctx.rect(pos - sizeDiag / 2, -(pos + sizeDiag / 2), sizeDiag, sizeDiag);
+				kctx.rect(end - sizeDiag / 2, -(end + sizeDiag / 2), sizeDiag, sizeDiag);
+			});
+			kctx.restore();
+			currentObject.keyframes[p].forEach(k => {
+				const added2 = (1 - ease(10, (timePosition - k.time) / k.length)) * 8 + 8 - ease(10, (timePosition - k.time - k.length) / 0.5) * 8;
+				const added = timePosition > k.time ? added2 : 0;
+				const size = 20 + added;
+				const sizeDiag = size / THEGOLDENSIGMA;
+
+				const pos = (k.time - kx) / ks * waveformWidth;
+				const end = (k.time + k.length - kx) / ks * waveformWidth;
+				otherfill.rect(end + keyframeTitleWidth, -size / 2 + (i + 0.5) * 32 + 20, (pos - end), size);
+				if (kc) {
+					if (currentKeyframe !== k) {
+						if (
+							(kmx - keyframeTitleWidth) > pos && 
+							(kmx - keyframeTitleWidth) < end && 
+							kmy > (i) * 32 + 20 && 
+							kmy < (i + 1) * 32 + 20
+						) {
+							kc = false;
+							currentKeyframe = k;
+						}
+					}
+				}
+			});
 		});
+		kctx.strokeStyle = "#0008";
+		kctx.lineWidth = 4;
+		kctx.fillStyle = "#08b";
+		kctx.stroke(otherfill);
+		kctx.fill(otherfill);
+		kctx.stroke();
+		kctx.fillStyle = "#0bf";
+		kctx.fill();
 	}
 	kctx.fillStyle = "#222";
 	kctx.fillRect(0, 0, keyframeTitleWidth, height);
@@ -1121,11 +1260,11 @@ function drawKeyframes(delta) {
 	kctx.textAlign = "left";
 	if (tracks) {
 		tracks.forEach((p, i) => {
-			if (hoveredTrack - 1 === i) {
+			if ((rightClickedTrack ?? hoveredTrack) - 1 === i) {
 				kctx.fillStyle = "#fff1";
 				kctx.fillRect(0, i * 32 + 20, keyframeTitleWidth, 32);
 			}
-			kctx.fillStyle = (hoveredTrack && i !== hoveredTrack - 1) ? "#fff8" : "#fff";
+			kctx.fillStyle = ((rightClickedTrack ?? hoveredTrack) && i !== (rightClickedTrack ?? hoveredTrack) - 1) ? "#fff8" : "#fff";
 			kctx.fillText(MapKeyframeType[p], 4, (i + 0.5) * 32 + 20, keyframeTitleWidth);
 		});
 	}
@@ -1142,10 +1281,29 @@ function drawKeyframes(delta) {
 		}
 		kc = false;
 	}
+	const showKeyframeTab = hoveredTrack && addKeyframeAt;
 	if (krc) {
 		krc = false;
+		if (hoveredTrack) {
+			rightClickedTrack = hoveredTrack;
+		}
 		selectedTime = Math.max(tkx + ((mx - keyframeTitleWidth) / waveformWidth) * tks, 0);
+		const beat = Math.floor((addKeyframeAt - 1) / config.timelineSnapping);
+		const frac = config.timelineSnapping > 1 ? ` ${(addKeyframeAt - 1) - beat * config.timelineSnapping}/${config.timelineSnapping}` : '';
 		showContextMenu([
+			{
+				text: `Add keyframe <p class='hover'>(at ${beat + 1}${frac})</p>`,
+				func: () => {
+					console.log(tracks[hoveredTrack - 1]);
+					currentObject.keyframes[tracks[hoveredTrack - 1]].push(new ElementKeyframe((addKeyframeAt - 1) * bms + project.bpmOffset, bms, 0, 0, 0));
+				},
+				hidden: !showKeyframeTab
+			},
+			{
+				text: 'timeline',
+				title: true,
+				hidden: !showKeyframeTab
+			},
 			{
 				text: 'Reset viewport',
 				func: () => {
@@ -1232,7 +1390,7 @@ function drawKeyframes(delta) {
 					], "set beat offset...", true);
 				}
 			}
-		], 'timeline');
+		], showKeyframeTab ? 'keyframes' : 'timeline');
 	}
 }
 
@@ -1247,7 +1405,43 @@ function drawViewport() {
 	ctx.fillStyle = bg;
 	ctx.fillRect(-project.resolution.w / 2, -project.resolution.h / 2, project.resolution.w, project.resolution.h);
 
+	highlightedPosition = null;
 	root.draw();
+
+	if (highlightedPosition) {
+		ctx.save();
+		ctx.setTransform(highlightedPosition);
+		ctx.fillStyle = "#0bf";
+		ctx.globalAlpha = 0.75 + Math.sin(performance.now() / 300) * 0.2;
+
+		ctx.beginPath();
+		ctx.rect(-4, -32, 8, 64);
+		ctx.rect(-32, -4, 64, 8);
+		ctx.fill();
+		ctx.restore();
+	}
+
+	ctx.resetTransform();
+	ctx.fillStyle = "#444";
+	ctx.fillRect(width - 2, 0, 2, height);
+}
+
+function updateInspector() {
+	const [width, height] = resize(iCanvas);
+	ictx.fillStyle = "#222";
+	ictx.fillRect(0, 0, width, height);
+
+	if (currentKeyframe) {
+		ictx.strokeStyle = "#fb0" // idk why but my mind INSISTS this be orange instead of blue even though it doesnt mathc
+		ictx.lineWidth = 3;
+		ictx.beginPath();
+		ictx.moveTo(0, height);
+		for (let x = 0; x < width; x++) {
+			const y = ease(currentKeyframe.easing, x / width);
+			ictx.lineTo(x, height * (1 - y));
+		}
+		ictx.stroke();
+	}
 }
 
 let cursor = null;
@@ -1269,6 +1463,7 @@ function draw() {
 	drawViewport();
 	drawKeyframes(delta);
 	drawExplorer(delta);
+	updateInspector();
 
 	document.body.style.cursor = cursor;
 

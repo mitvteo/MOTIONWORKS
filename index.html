@@ -135,6 +135,18 @@
 		#sink.visible {
 			pointer-events: all;
 		}
+
+		#inspector {
+			background: #222;
+			display: flex;
+			flex-direction: column;
+		}
+
+		#easing {
+			margin: 1rem;
+			outline: 2px solid #444;
+			aspect-ratio: 1.6;
+		}
 	</style>
 	<script src="main.js" defer></script>
 </head>
@@ -152,6 +164,9 @@
 		<div class="horizontal" id="top">
 			<canvas id="explorer"></canvas>
 			<canvas id="main"></canvas>
+			<div id="inspector">
+				<canvas id="easing"></canvas>
+			</div>
 		</div>
 		<canvas id="keyframes"></canvas>
 	</div>
