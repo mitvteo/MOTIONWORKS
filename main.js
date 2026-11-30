@@ -171,6 +171,7 @@ const EasingType = Object.freeze({
 	BackIn: 33, BackOut: 34, BackInOut: 35, BackOutIn: 36,
 	None: 37,
 });
+const MapEasingType = invertEnum(EasingType);
 
 const ClassType = Object.freeze({
 	Root: 0,
@@ -228,6 +229,7 @@ const KeyframeType = Object.freeze({
 	OutlineG: 17,
 	OutlineB: 18,
 	OutlineAlpha: 19,
+	OutlineThickness: 20,
 });
 
 const MapKeyframeType = invertEnum(KeyframeType);
@@ -283,26 +285,39 @@ class ElementKeyframe {
 		this.start = start;
 		this.end = end;
 		this.easing = easing;
+		this.useStart = false;
 	}
 }
 
-function getValue(track, time) {
-	let last = 0;
-	let lastTime = 0;
+function getValue(track, time, fallback) {
+	if (track.length <= 0) return fallback;
+	let last = fallback;
+	let lastTime = Infinity;
+	let current = null;
+	let currentT = null;
 	for (let i = 0; i < track.length; i++) {
 		/** @type {ElementKeyframe} */
 		const kf = track[i];
 
-		if (time > kf.time && time < kf.time + kf.length) {
+		if (time > kf.time && time < kf.time + kf.length && !current) {
 			const t = (time - kf.time) / kf.length;
-			return lerp(kf.start, kf.end, ease(kf.easing, t));
+			if (kf.useStart) return lerp(kf.start, kf.end, ease(kf.easing, t));
+			else {
+				current = kf;
+				currentT = t;
+				break;
+			}
 		} else {
-			const passed = time - kf.time + kf.length;
-			if (passed > 0 && passed < lastTime) {
+			const passed = time - (kf.time + kf.length);
+			if (passed >= 0 && passed < lastTime) {
 				last = kf.end;
 			}
 		}
 	}
+	if (current) {
+		return lerp(last, current.end, ease(current.easing, currentT));
+	}
+	return last;
 }
 
 // ignore how is messy and im not bothered to organize it
@@ -369,20 +384,44 @@ class Instance {
 		// and thats not good memory wise.... and this is all i need
 		const oldTransform = ctx.getTransform();
 		const [x, y, r] = (() => {
-			return [0, 0, 0];
+			return [
+				getValue(this.keyframes[KeyframeType.PositionX], timePosition, 0),
+				getValue(this.keyframes[KeyframeType.PositionY], timePosition, 0),
+				getValue(this.keyframes[KeyframeType.Rotation], timePosition, 0)
+			];
 		})();
 
-		ctx.translate(x, y);
-		ctx.rotate(r);
+		// root should act like a camera instead of an object
+		// i mean it does has a camera icon
+		if (this.classType === ClassType.Root) {
+			ctx.rotate(r * (Math.PI / 180));
+			ctx.translate(-x, y);
+		} else {
+			ctx.translate(x, -y);
+			ctx.rotate(r * (Math.PI / 180));
+		}
 
 		switch (this.classType) { // i still gotta draw myself
 			case ClassType.Shape:
+				const [w, h, r, g, b, a, ax, ay, or, og, ob, oa] = (() => {
+					return [
+						getValue(this.keyframes[KeyframeType.Width], timePosition, 0),
+						getValue(this.keyframes[KeyframeType.Height], timePosition, 0),
+						127,
+						127,
+						127,
+						1,
+						0.5,
+						0.5,
+						0,
+						0,
+						0,
+						0
+					];
+				})();
+				console.log(w, h);
 				switch (this.shape) {
 					case ShapeType.Square:
-						const [w, h, r, g, b, a, ax, ay, or, og, ob, oa] = (() => {
-							return [900, 900, 127, 127, 127, 1, 0.5, 0.5, 0, 0, 0, 0];
-						})();
-
 						ctx.beginPath();
 						ctx.rect(w * -(1 - ax), h * -(1 - ay), w, h);
 						ctx.globalAlpha = a;
@@ -534,6 +573,17 @@ document.addEventListener('keydown', e => {
 		} else {
 			playAudio();
 		}
+	} else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+		const ms = (60 / project.bpm);
+		const bms = (ms / config.timelineSnapping);
+
+		if (e.code === 'ArrowRight') bgmStart += bms;
+		else bgmStart -= bms;
+		bgmStart = Math.max(bgmStart, 0);
+		if (playing) {
+			stopAudio();
+			playAudio();
+		}
 	}
 });
 document.addEventListener('keyup', e => {
@@ -678,7 +728,7 @@ $('textinput').addEventListener('keydown', e => {
 		hideTextInput();
 		textInputFunc($('textinput').value);
 	}
-})
+});
 
 let cmoptions = null;
 window.cm = function (i) {
@@ -1039,7 +1089,11 @@ kCanvas.addEventListener('wheel', e => {
 		tks *= 2 ** (e.deltaY * (e.altKey ? 0.01 : 0.0015));
 		tkx -= target * tks;
 	} else {
-		tkx += e.deltaY * (e.altKey ? 0.01 : 0.002) * ks * 0.4;
+		if (e.shiftKey) {
+			kfTargetScroll += e.deltaY * (e.altKey ? 0.01 : 0.002) * 400;
+		} else {
+			tkx += e.deltaY * (e.altKey ? 0.01 : 0.002) * ks * 0.4;
+		}
 	}
 });
 
@@ -1095,9 +1149,17 @@ function changeWaveformResolution(button) {
 	showContextMenu(opts, `change waveform resolution`, !button);
 }
 
+let kfTargetScroll = 0;
+let kfScroll = 0;
+
 function drawKeyframes(delta) {
 	const [width, height] = resize(kCanvas);
 	const t = 1 - (0.775 ** (delta / 1000 * 60));
+
+	kfScroll = lerp(kfScroll, kfTargetScroll, t);
+	if (kfTargetScroll < 0) {
+		kfTargetScroll = lerp(kfTargetScroll, 0, t);
+	}
 
 	kx = lerp(kx, tkx, t);
 	ks = lerp(ks, tks, t);
@@ -1189,69 +1251,92 @@ function drawKeyframes(delta) {
 		kctx.strokeRect(metroStart + offset, scaleMult * 0.2, scaleMult * 0.6, scaleMult * 0.6);
 	}
 	const tracks = currentObject ? PropertyTypes[currentObject.classType] : null;
-	let hoveredTrack = tracks && km && Math.floor((kmy - 20) / 32 + 1);
+	let hoveredTrack = tracks && km && Math.floor((kmy - 20 + kfScroll) / 32 + 1);
 	if (hoveredTrack && hoveredTrack > tracks.length) {
 		hoveredTrack = false;
 	}
 	let addKeyframeAt = null;
 	if (tracks) {
 		kctx.beginPath();
-		const THEGOLDENSIGMA = Math.sqrt(2); // "i will save you" also the number to convert diagonals to axis because optimisation for diamond drawing :p
-		const otherfill = new Path2D();
+		// a lot of hot GARBAGEEE below.......
 		tracks.forEach((p, i) => {
+			const THEGOLDENSIGMA = Math.sqrt(2); // "i will save you" also the number to convert diagonals to axis because optimisation for diamond drawing :p
+			const otherfill = new Path2D();
+			const highlighted = new Path2D();
+			const outline = new Path2D();
+			
 			if ((rightClickedTrack ?? hoveredTrack) - 1 === i) {
 				kctx.fillStyle = "#fff1";
-				kctx.fillRect(0, i * 32 + 20, width, 32);
+				kctx.fillRect(0, i * 32 + 20 - kfScroll, width, 32);
 
 				addKeyframeAt = Math.round((kx + ((mx - keyframeTitleWidth) / waveformWidth) * ks - project.bpmOffset) / bms) + 1;
 			}
 			kctx.save();
-			kctx.translate(keyframeTitleWidth, (i + 0.5) * 32 + 20);
+			kctx.translate(keyframeTitleWidth, (i + 0.5) * 32 + 20 - kfScroll);
 			kctx.rotate(Math.PI / 4);
 			currentObject.keyframes[p].forEach(k => {
 				const added2 = (1 - ease(10, (timePosition - k.time) / k.length)) * 8 + 8 - ease(10, (timePosition - k.time - k.length) / 0.5) * 8;
-				const added = timePosition > k.time ? added2 : 0;
-				const size = 20 + added;
+				// 100% TAKE ADVANTAGE of the fact this is all immediate mode ui by resizing stuff dynamically 
+				// (no significant extra costs EXCEPT calculation)
+				const added = (timePosition > k.time ? added2 : 0) + (currentKeyframe === k ? 4 : 0);
+				const size = 18 + added;
 				const sizeDiag = size / THEGOLDENSIGMA;
-				
+
 				const pos = (k.time - kx) / ks * waveformWidth / THEGOLDENSIGMA;
 				const end = (k.time + k.length - kx) / ks * waveformWidth / THEGOLDENSIGMA;
+				(currentKeyframe === k ? highlighted : outline).rect(pos - sizeDiag / 2, -(pos + sizeDiag / 2), sizeDiag, sizeDiag);
+				(currentKeyframe === k ? highlighted : outline).rect(end - sizeDiag / 2, -(end + sizeDiag / 2), sizeDiag, sizeDiag);
 				kctx.rect(pos - sizeDiag / 2, -(pos + sizeDiag / 2), sizeDiag, sizeDiag);
 				kctx.rect(end - sizeDiag / 2, -(end + sizeDiag / 2), sizeDiag, sizeDiag);
 			});
 			kctx.restore();
+			const highlightedbody = new Path2D();
 			currentObject.keyframes[p].forEach(k => {
 				const added2 = (1 - ease(10, (timePosition - k.time) / k.length)) * 8 + 8 - ease(10, (timePosition - k.time - k.length) / 0.5) * 8;
-				const added = timePosition > k.time ? added2 : 0;
-				const size = 20 + added;
-				const sizeDiag = size / THEGOLDENSIGMA;
+				const added = (timePosition > k.time ? added2 : 0) + (currentKeyframe === k ? 4 : 0);
+				const size = 18 + added;
 
 				const pos = (k.time - kx) / ks * waveformWidth;
 				const end = (k.time + k.length - kx) / ks * waveformWidth;
-				otherfill.rect(end + keyframeTitleWidth, -size / 2 + (i + 0.5) * 32 + 20, (pos - end), size);
+				(currentKeyframe === k ? highlightedbody : otherfill).rect(end + keyframeTitleWidth, -size / 2 + (i + 0.5) * 32 + 20 - kfScroll, (pos - end), size);
 				if (kc) {
-					if (currentKeyframe !== k) {
-						if (
-							(kmx - keyframeTitleWidth) > pos && 
-							(kmx - keyframeTitleWidth) < end && 
-							kmy > (i) * 32 + 20 && 
-							kmy < (i + 1) * 32 + 20
-						) {
-							kc = false;
-							currentKeyframe = k;
-						}
+					if (
+						(kmx - keyframeTitleWidth) > pos &&
+						(kmx - keyframeTitleWidth) < end &&
+						kmy > (i) * 32 + 20 - kfScroll &&
+						kmy < (i + 1) * 32 + 20 - kfScroll
+					) {
+						kc = false;
+						currentKeyframe = k;
+						$('kflength').value = usingBeats ? (currentKeyframe.length / (60 / project.bpm)) : (currentKeyframe.length);
+						$('kfstart').value = currentKeyframe.start;
+						$('kfend').value = currentKeyframe.end;
+						$('kfusestart').checked = currentKeyframe.useStart;
+						$('kfstart').disabled = !currentKeyframe.useStart;
 					}
 				}
 			});
+			kctx.lineWidth = 4;
+
+			// ima be honest i lowkey just moved lines around until it looked how i wanted
+			kctx.strokeStyle = "#fff";
+			kctx.stroke(highlightedbody);
+			kctx.strokeStyle = "#0008";
+			kctx.fillStyle = "#08b";
+			kctx.stroke(otherfill);
+			kctx.fill(otherfill);
+			kctx.fill(highlightedbody);
+			kctx.save();
+			kctx.translate(keyframeTitleWidth, (i + 0.5) * 32 + 20 - kfScroll);
+			kctx.rotate(Math.PI / 4);
+			kctx.strokeStyle = "#0008";
+			kctx.stroke(outline);
+			kctx.strokeStyle = "#fff";
+			kctx.stroke(highlighted);
+			kctx.restore();
+			kctx.fillStyle = "#0bf";
+			kctx.fill();
 		});
-		kctx.strokeStyle = "#0008";
-		kctx.lineWidth = 4;
-		kctx.fillStyle = "#08b";
-		kctx.stroke(otherfill);
-		kctx.fill(otherfill);
-		kctx.stroke();
-		kctx.fillStyle = "#0bf";
-		kctx.fill();
 	}
 	kctx.fillStyle = "#222";
 	kctx.fillRect(0, 0, keyframeTitleWidth, height);
@@ -1262,10 +1347,10 @@ function drawKeyframes(delta) {
 		tracks.forEach((p, i) => {
 			if ((rightClickedTrack ?? hoveredTrack) - 1 === i) {
 				kctx.fillStyle = "#fff1";
-				kctx.fillRect(0, i * 32 + 20, keyframeTitleWidth, 32);
+				kctx.fillRect(0, i * 32 + 20 - kfScroll, keyframeTitleWidth, 32);
 			}
 			kctx.fillStyle = ((rightClickedTrack ?? hoveredTrack) && i !== (rightClickedTrack ?? hoveredTrack) - 1) ? "#fff8" : "#fff";
-			kctx.fillText(MapKeyframeType[p], 4, (i + 0.5) * 32 + 20, keyframeTitleWidth);
+			kctx.fillText(MapKeyframeType[p], 4, (i + 0.5) * 32 + 20 - kfScroll, keyframeTitleWidth);
 		});
 	}
 
@@ -1279,6 +1364,7 @@ function drawKeyframes(delta) {
 			stopAudio();
 			playAudio();
 		}
+		currentKeyframe = null;
 		kc = false;
 	}
 	const showKeyframeTab = hoveredTrack && addKeyframeAt;
@@ -1426,21 +1512,134 @@ function drawViewport() {
 	ctx.fillRect(width - 2, 0, 2, height);
 }
 
+let imx = 0;
+let imy = 0;
+let im = 0;
+
+iCanvas.addEventListener('mousemove', e => {
+	const rect = iCanvas.getBoundingClientRect();
+
+	imx = e.clientX - rect.left;
+	imy = e.clientY - rect.top;
+});
+iCanvas.addEventListener('mousedown', e => {
+	if (e.button === 0) {
+		im = true;
+	}
+});
+
+function sanitizeNumber(a, negative) {
+	if (negative) return a.replace(/(?!^)-/g).replace(/[^0-9.-]/g, '').replace(/(\..*)\./g, '$1');
+	else return a.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+}
+
+let usingBeats = $('usebeats').checked;
+
+$('usebeats').addEventListener('change', e => {
+	usingBeats = $('usebeats').checked;
+	if (currentKeyframe) $('kflength').value = usingBeats ? (currentKeyframe.length / (60 / project.bpm)) : (currentKeyframe.length);
+});
+
+$('kfusestart').addEventListener('change', e => {
+	if (currentKeyframe) {
+		currentKeyframe.useStart = $('kfusestart').checked;
+		$('kfstart').disabled = !currentKeyframe.useStart;
+	}
+});
+
+$('kflength').addEventListener('input', e => {
+	$('kflength').value = sanitizeNumber($('kflength').value);
+	let n = Number($('kflength').value);
+	if (n !== n) n = 0;
+	if (currentKeyframe) {
+		currentKeyframe.length = n;
+	}
+});
+
+$('kfstart').addEventListener('input', e => {
+	$('kfstart').value = sanitizeNumber($('kfstart').value, true);
+	let n = Number($('kfstart').value);
+	if (n !== n) n = 0;
+	if (currentKeyframe) {
+		currentKeyframe.start = n;
+	}
+});
+
+$('kfend').addEventListener('input', e => {
+	$('kfend').value = sanitizeNumber($('kfend').value, true);
+	let n = Number($('kfend').value);
+	if (n !== n) n = 0;
+	if (currentKeyframe) {
+		currentKeyframe.end = n;
+	}
+});
+
+['kflength', 'kfstart', 'kfend'].forEach(n => {
+	$(n).addEventListener('keydown', e => {
+		if (e.code === 'Enter') {
+			$(n).blur();
+		}
+	});
+});
+
 function updateInspector() {
 	const [width, height] = resize(iCanvas);
 	ictx.fillStyle = "#222";
 	ictx.fillRect(0, 0, width, height);
 
 	if (currentKeyframe) {
-		ictx.strokeStyle = "#fb0" // idk why but my mind INSISTS this be orange instead of blue even though it doesnt mathc
+		ictx.strokeStyle = "#fb0"; // idk why but my mind INSISTS this be orange instead of blue even though it doesnt mathc
 		ictx.lineWidth = 3;
+		const t = (timePosition - currentKeyframe.time) / currentKeyframe.length;
+		const v = ease(currentKeyframe.easing, t);
 		ictx.beginPath();
-		ictx.moveTo(0, height);
+		ictx.moveTo(0, height * 0.7);
 		for (let x = 0; x < width; x++) {
 			const y = ease(currentKeyframe.easing, x / width);
-			ictx.lineTo(x, height * (1 - y));
+			ictx.lineTo(x, lerp(height * 0.2, height * 0.7, (1 - y)));
 		}
 		ictx.stroke();
+		ictx.beginPath();
+		ictx.moveTo(width * t, 0);
+		ictx.lineTo(width * t, height);
+		ictx.moveTo(0, lerp(height * 0.2, height * 0.7, (1 - v)));
+		ictx.lineTo(width, lerp(height * 0.2, height * 0.7, (1 - v)));
+		ictx.strokeStyle = "#fff8";
+		ictx.globalAlpha = ease(7, (timePosition - currentKeyframe.time + 0.25) / 0.25) - ease(7, (timePosition - currentKeyframe.time - currentKeyframe.length) / 0.25);
+		ictx.stroke();
+		ictx.globalAlpha = 1;
+		ictx.fillStyle = "#fff";
+		ictx.strokeStyle = "#fff";
+		ictx.font = '16px "DM Sans"';
+		ictx.textBaseline = "middle";
+		ictx.textAlign = "center";
+		ictx.fillText(MapEasingType[currentKeyframe.easing], width * 0.5, height * 0.95);
+		ictx.beginPath();
+		const sizeMult = height * 0.1;
+		// hardcoded cause lazy and its easier
+		ictx.moveTo(sizeMult * 0.6, height - sizeMult * 0.8);
+		ictx.lineTo(sizeMult * 0.3, height - sizeMult * 0.5);
+		ictx.lineTo(sizeMult * 0.6, height - sizeMult * 0.2);
+		ictx.moveTo(width - sizeMult * 0.6, height - sizeMult * 0.8);
+		ictx.lineTo(width - sizeMult * 0.3, height - sizeMult * 0.5);
+		ictx.lineTo(width - sizeMult * 0.6, height - sizeMult * 0.2);
+		ictx.stroke();
+		if (im) {
+			if (imy > height * 0.9) {
+				im = false;
+				if (imx < sizeMult) {
+					currentKeyframe.easing--;
+					currentKeyframe.easing = (currentKeyframe.easing + 38) % 38;
+				} else if (imx > width - sizeMult) {
+					currentKeyframe.easing++;
+					currentKeyframe.easing = (currentKeyframe.easing + 38) % 38;
+				} else {
+
+				}
+			}
+		}
+
+		im = false;
 	}
 }
 

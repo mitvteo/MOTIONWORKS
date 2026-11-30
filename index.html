@@ -89,6 +89,25 @@
 			margin: 0 0.5rem 0.25rem 0.5rem;
 		}
 
+		#inspector input[type="text"] {
+			display: inline;
+			color: #fff;
+			border: none;
+			outline: none;
+			background: #333;
+			font-size: 0.9rem;
+			margin: 0 0 0 0.25rem;
+			padding: 0 0.25rem;
+			flex: 1;
+		}
+
+		#inspector p {
+			font-size: 0.9rem;
+			margin: 0.1rem 1rem;
+			color: #fff;
+			display: flex;
+		}
+
 		ul li {
 			padding: 0 0.5rem;
 		}
@@ -110,6 +129,7 @@
 			transform: translateX(-1rem);
 			transition: transform 0.2s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
 		}
+
 		ul li:not(.sub):hover .hover {
 			transform: translateX(0);
 			opacity: 0.3;
@@ -147,6 +167,33 @@
 			outline: 2px solid #444;
 			aspect-ratio: 1.6;
 		}
+
+		input[type="checkbox"] {
+			padding: 0;
+			margin: 0 0.5rem 0 0;
+			appearance: none;
+			width: 1rem;
+			height: 1rem;
+			background: #222;
+			border: 2px solid #444;
+		}
+
+		input[type="checkbox"]:checked {
+			background: #0bf;
+			border: 2px solid #058;
+		}
+
+		#kfstart {
+			opacity: 0.5;
+		}
+
+		p:has(#kfusestart:not(:checked))~p #kfstart {
+			cursor: not-allowed;
+		}
+
+		p:has(#kfusestart:checked)~p #kfstart {
+			opacity: 1;
+		}
 	</style>
 	<script src="main.js" defer></script>
 </head>
@@ -166,6 +213,11 @@
 			<canvas id="main"></canvas>
 			<div id="inspector">
 				<canvas id="easing"></canvas>
+				<p><input type="checkbox" id="usebeats" checked> use beats</p>
+				<p>length: <input type="text" id="kflength" inputmode="decimal" placeholder="0"></p>
+				<p><input type="checkbox" id="kfusestart"> use start</p>
+				<p>start: <input type="text" id="kfstart" inputmode="decimal" placeholder="0" disabled></p>
+				<p>end: <input type="text" id="kfend" inputmode="decimal" placeholder="0"></p>
 			</div>
 		</div>
 		<canvas id="keyframes"></canvas>
