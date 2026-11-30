@@ -437,7 +437,7 @@ class Instance {
 			case ClassType.Root:
 			case ClassType.Anchor:
 				const [s] = (() => {
-					return [1];
+					return [getValue(this.keyframes[KeyframeType.Scale], timePosition, 1)];
 				})();
 				ctx.scale(s, s);
 
@@ -1255,16 +1255,17 @@ function drawKeyframes(delta) {
 	if (hoveredTrack && hoveredTrack > tracks.length) {
 		hoveredTrack = false;
 	}
+	let hoveringOverKeyframe = false;
 	let addKeyframeAt = null;
+	const THEGOLDENSIGMA = Math.sqrt(2);
 	if (tracks) {
-		kctx.beginPath();
 		// a lot of hot GARBAGEEE below.......
 		tracks.forEach((p, i) => {
-			const THEGOLDENSIGMA = Math.sqrt(2); // "i will save you" also the number to convert diagonals to axis because optimisation for diamond drawing :p
+			kctx.beginPath();
 			const otherfill = new Path2D();
 			const highlighted = new Path2D();
 			const outline = new Path2D();
-			
+
 			if ((rightClickedTrack ?? hoveredTrack) - 1 === i) {
 				kctx.fillStyle = "#fff1";
 				kctx.fillRect(0, i * 32 + 20 - kfScroll, width, 32);
@@ -1299,13 +1300,14 @@ function drawKeyframes(delta) {
 				const pos = (k.time - kx) / ks * waveformWidth;
 				const end = (k.time + k.length - kx) / ks * waveformWidth;
 				(currentKeyframe === k ? highlightedbody : otherfill).rect(end + keyframeTitleWidth, -size / 2 + (i + 0.5) * 32 + 20 - kfScroll, (pos - end), size);
-				if (kc) {
-					if (
-						(kmx - keyframeTitleWidth) > pos &&
-						(kmx - keyframeTitleWidth) < end &&
-						kmy > (i) * 32 + 20 - kfScroll &&
-						kmy < (i + 1) * 32 + 20 - kfScroll
-					) {
+				if (
+					(kmx - keyframeTitleWidth) > pos &&
+					(kmx - keyframeTitleWidth) < end &&
+					kmy > (i) * 32 + 20 - kfScroll &&
+					kmy < (i + 1) * 32 + 20 - kfScroll
+				) {
+					hoveringOverKeyframe = true;
+					if (kc) {
 						kc = false;
 						currentKeyframe = k;
 						$('kflength').value = usingBeats ? (currentKeyframe.length / (60 / project.bpm)) : (currentKeyframe.length);
@@ -1337,7 +1339,46 @@ function drawKeyframes(delta) {
 			kctx.fillStyle = "#0bf";
 			kctx.fill();
 		});
+
+		if (currentKeyframe && hoveredTrack && ! hoveringOverKeyframe) {
+			let mouseTime = (addKeyframeAt - 1) * bms + project.bpmOffset;
+
+			const otherfill = new Path2D();
+
+			kctx.beginPath();
+			kctx.save();
+			kctx.translate(keyframeTitleWidth, (hoveredTrack - 1 + 0.5) * 32 + 20 - kfScroll);
+			kctx.rotate(Math.PI / 4);
+			const size = 18;
+			const sizeDiag = size / THEGOLDENSIGMA;
+
+			const pos = (mouseTime - kx) / ks * waveformWidth;
+			const end = (mouseTime + currentKeyframe.length - kx) / ks * waveformWidth;
+			kctx.rect(pos / THEGOLDENSIGMA - sizeDiag / 2, -(pos / THEGOLDENSIGMA + sizeDiag / 2), sizeDiag, sizeDiag);
+			kctx.rect(end / THEGOLDENSIGMA - sizeDiag / 2, -(end / THEGOLDENSIGMA + sizeDiag / 2), sizeDiag, sizeDiag);
+			kctx.restore();
+			otherfill.rect(end + keyframeTitleWidth, -size / 2 + (hoveredTrack - 1 + 0.5) * 32 + 20 - kfScroll, (pos - end), size);
+			kctx.lineWidth = 4;
+			kctx.globalAlpha = 0.5;
+			kctx.strokeStyle = "#0008";
+			kctx.fillStyle = "#08b";
+			kctx.stroke(otherfill);
+			kctx.fill(otherfill);
+			kctx.stroke();
+			kctx.fillStyle = "#0bf";
+			kctx.fill();
+			kctx.globalAlpha = 1;
+
+			if (kc) {
+				kc = false;
+				const n = new ElementKeyframe(mouseTime, currentKeyframe.length, currentKeyframe.start, currentKeyframe.end, currentKeyframe.easing);
+				n.useStart = currentKeyframe.useStart;
+				currentObject.keyframes[tracks[hoveredTrack - 1]].push(n);
+				currentKeyframe = n;
+			}
+		}
 	}
+	if (hoveringOverKeyframe) cursor = 'pointer';
 	kctx.fillStyle = "#222";
 	kctx.fillRect(0, 0, keyframeTitleWidth, height);
 	kctx.font = '16px "DM Sans"';
@@ -1364,10 +1405,9 @@ function drawKeyframes(delta) {
 			stopAudio();
 			playAudio();
 		}
-		currentKeyframe = null;
 		kc = false;
 	}
-	const showKeyframeTab = hoveredTrack && addKeyframeAt;
+	const showKeyframeTab = (hoveredTrack && addKeyframeAt) || currentKeyframe;
 	if (krc) {
 		krc = false;
 		if (hoveredTrack) {
@@ -1383,7 +1423,14 @@ function drawKeyframes(delta) {
 					console.log(tracks[hoveredTrack - 1]);
 					currentObject.keyframes[tracks[hoveredTrack - 1]].push(new ElementKeyframe((addKeyframeAt - 1) * bms + project.bpmOffset, bms, 0, 0, 0));
 				},
-				hidden: !showKeyframeTab
+				hidden: !showKeyframeTab || !(hoveredTrack && addKeyframeAt)
+			},
+			{
+				text: `Deselect keyframe`,
+				func: () => {
+					currentKeyframe = null;
+				},
+				hidden: !showKeyframeTab || !currentKeyframe
 			},
 			{
 				text: 'timeline',
