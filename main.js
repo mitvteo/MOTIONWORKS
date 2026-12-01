@@ -232,6 +232,15 @@ const KeyframeType = Object.freeze({
 	OutlineThickness: 20,
 });
 
+const keyframeDefaults = {
+	[KeyframeType.Alpha]: 1,
+	[KeyframeType.Width]: 100,
+	[KeyframeType.Height]: 100,
+	[KeyframeType.ArcStart]: 0,
+	[KeyframeType.ArcEnd]: 360,
+	[KeyframeType.Scale]: 1,
+}
+
 const MapKeyframeType = invertEnum(KeyframeType);
 
 // is this how i should be doing stuff like this where its generated (im too lazy to 
@@ -1225,6 +1234,14 @@ function changeWaveformResolution(button) {
 	showContextMenu(opts, `change waveform resolution`, !button);
 }
 
+function updateKeyframeInspector() {
+	$('kflength').value = usingBeats ? (currentKeyframe.length / (60 / project.bpm)) : (currentKeyframe.length);
+	$('kfstart').value = currentKeyframe.start;
+	$('kfend').value = currentKeyframe.end;
+	$('kfusestart').checked = currentKeyframe.useStart;
+	$('kfstart').disabled = !currentKeyframe.useStart;
+}
+
 let kfTargetScroll = 0;
 let kfScroll = 0;
 
@@ -1387,11 +1404,7 @@ function drawKeyframes(delta) {
 						kc = false;
 						currentKeyframe = k;
 						lastWindow = 'keyframes';
-						$('kflength').value = usingBeats ? (currentKeyframe.length / (60 / project.bpm)) : (currentKeyframe.length);
-						$('kfstart').value = currentKeyframe.start;
-						$('kfend').value = currentKeyframe.end;
-						$('kfusestart').checked = currentKeyframe.useStart;
-						$('kfstart').disabled = !currentKeyframe.useStart;
+						updateKeyframeInspector();
 					}
 				}
 			});
@@ -1452,6 +1465,7 @@ function drawKeyframes(delta) {
 				n.useStart = currentKeyframe.useStart;
 				lastWindow = 'keyframes';
 				currentKeyframe = n;
+				updateKeyframeInspector();
 			}
 		}
 	}
@@ -1497,8 +1511,11 @@ function drawKeyframes(delta) {
 			{
 				text: `Add keyframe <p class='hover'>(at ${beat + 1}${frac})</p>`,
 				func: () => {
-					const k = new ElementKeyframe((addKeyframeAt - 1) * bms + project.bpmOffset, bms, 0, 0, 0, currentObject.keyframes[tracks[hoveredTrack - 1]]);
+					const d = keyframeDefaults[tracks[hoveredTrack - 1]] ?? 0;
+					console.log(d);
+					const k = new ElementKeyframe((addKeyframeAt - 1) * bms + project.bpmOffset, bms, d, d, 0, currentObject.keyframes[tracks[hoveredTrack - 1]]);
 					currentKeyframe = k;
+					updateKeyframeInspector();
 					lastWindow = 'keyframes';
 				},
 				hidden: !showKeyframeTab || !(hoveredTrack && addKeyframeAt)
