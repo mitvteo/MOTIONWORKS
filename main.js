@@ -279,13 +279,15 @@ const BlendMode = Object.freeze({
 });
 
 class ElementKeyframe {
-	constructor(time, length, start, end, easing) {
+	constructor(time, length, start, end, easing, track) {
 		this.time = time;
 		this.length = length;
 		this.start = start;
 		this.end = end;
 		this.easing = easing;
 		this.useStart = false;
+		this.track = track;
+		track.push(this);
 	}
 }
 
@@ -1384,9 +1386,8 @@ function drawKeyframes(delta) {
 
 			if (kc) {
 				kc = false;
-				const n = new ElementKeyframe(mouseTime, currentKeyframe.length, currentKeyframe.start, currentKeyframe.end, currentKeyframe.easing);
+				const n = new ElementKeyframe(mouseTime, currentKeyframe.length, currentKeyframe.start, currentKeyframe.end, currentKeyframe.easing, currentObject.keyframes[tracks[hoveredTrack - 1]]);
 				n.useStart = currentKeyframe.useStart;
-				currentObject.keyframes[tracks[hoveredTrack - 1]].push(n);
 				currentKeyframe = n;
 			}
 		}
@@ -1433,8 +1434,7 @@ function drawKeyframes(delta) {
 			{
 				text: `Add keyframe <p class='hover'>(at ${beat + 1}${frac})</p>`,
 				func: () => {
-					console.log(tracks[hoveredTrack - 1]);
-					currentObject.keyframes[tracks[hoveredTrack - 1]].push(new ElementKeyframe((addKeyframeAt - 1) * bms + project.bpmOffset, bms, 0, 0, 0));
+					const k = new ElementKeyframe((addKeyframeAt - 1) * bms + project.bpmOffset, bms, 0, 0, 0, currentObject.keyframes[tracks[hoveredTrack - 1]]);
 				},
 				hidden: !showKeyframeTab || !(hoveredTrack && addKeyframeAt)
 			},
