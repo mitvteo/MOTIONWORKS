@@ -194,6 +194,92 @@
 		p:has(#kfusestart:checked)~p #kfstart {
 			opacity: 1;
 		}
+
+		.centered {
+			width: 100%;
+			height: 100%;
+
+			display: flex;
+			justify-content: center;
+			align-items: center;
+		}
+
+		#dim {
+			width: 100%;
+			height: 100%;
+
+			position: fixed;
+			z-index: 200;
+			background: #0008;
+			backdrop-filter: blur(12px);
+			opacity: 0;
+			pointer-events: none;
+			transition: opacity 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+		}
+
+		#dim.visible {
+			opacity: 1;
+			pointer-events: all;
+		}
+
+		#dim .centered div {
+			color: #fff;
+			background: #222;
+			border: 2px solid #444;
+			overflow-x: hidden;
+			overflow-y: auto;
+			border-radius: 0.5rem;
+			padding: 1rem 2rem;
+			margin: 0;
+			z-index: 100;
+			box-shadow: 0 0 6px #0008;
+			opacity: 0;
+			pointer-events: none;
+			transform: translateY(2rem);
+			transition: transform 0.2s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+		}
+
+		#notice {
+			width: 16rem;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+		}
+
+		#dim .centered div.visible {
+			opacity: 1;
+			pointer-events: all;
+			transform: translateY(0);
+			transition: transform 0.2s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+		}
+
+		#dim .centered div p {
+			margin: 0;
+			width: 100%;
+		}
+
+		#dim .centered div h1 {
+			margin: 0 0 0.5rem 0;
+			font-size: 1.5rem;
+			font-weight: bold;
+			width: 100%;
+		}
+
+		button {
+			margin: 1rem 0 0 0;
+			padding: 0 1rem;
+			font-size: 1rem;
+			min-width: 4rem;
+			color: white;
+			background: #333;
+			border: 2px solid #444;
+			border-radius: 0.2rem;
+			transition: background 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+		}
+
+		button:hover {
+			background: #444;
+		}
 	</style>
 	<script src="main.js" defer></script>
 </head>
@@ -206,6 +292,15 @@
 			<li class="sub" id="texttitle"></li>
 			<input type="text" id="textinput">
 		</ul>
+	</div>
+	<div id="dim">
+		<div class="centered">
+			<div id="notice">
+				<h1>hey!</h1>
+				<p id="noticecontent">aababababa</p>
+				<button id="closenotice">yeah me too</button>
+			</div>
+		</div>
 	</div>
 	<div class="vertical">
 		<div class="horizontal" id="top">

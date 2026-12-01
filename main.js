@@ -612,7 +612,7 @@ document.body.addEventListener('drop', async (e) => {
 			const audioBuffer = await audio.decodeAudioData(arrayBuffer);
 			project.audio = audioBuffer;
 		} catch (err) {
-			// TODO when notifications are added
+			showNotice("the audio file supplied was either corrupted, not recognized, or unreadable by your browser...", 'ok');
 		}
 	}
 });
@@ -814,6 +814,19 @@ function showContextMenu(opt, n, noMove) {
 
 	ctxmenu.style.left = `${Math.floor(x)}px`;
 	ctxmenu.style.top = `${Math.floor(y)}px`;
+}
+
+$('closenotice').addEventListener('click', e => {
+	$('dim').classList.remove('visible');
+	$('notice').classList.remove('visible');
+});
+
+function showNotice(text, button) {
+	$('dim').classList.add('visible');
+	$('notice').classList.add('visible');
+
+	$('noticecontent').innerHTML = text;
+	$('closenotice').innerText = button;
 }
 
 function hideContextMenu() {
@@ -1486,7 +1499,7 @@ function drawKeyframes(delta) {
 						if (n && n === n) {
 							project.bpm = n;
 						} else { // nan/other
-							// TODO when adding notifs
+							showNotice("that's not a valid number!", 'sorry...');
 						}
 					}, `set bpm to... (current: ${approx ? "~" : ""}${(approx || d) ? project.bpm.toFixed(1) : Math.round(project.bpm)})`, true);
 				}
@@ -1515,7 +1528,7 @@ function drawKeyframes(delta) {
 									if (n && n === n) {
 										project.bpmOffset = selectedTime - (60 / project.bpm) * Number(t);
 									} else { // nan/other
-										// TODO when adding notifs
+										showNotice("that's not a valid number!", 'sorry...');
 									}
 								}, "Back how many beats?", true)
 							}
