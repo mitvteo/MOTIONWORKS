@@ -1439,9 +1439,20 @@ function drawKeyframes(delta) {
 				hidden: !showKeyframeTab || !(hoveredTrack && addKeyframeAt)
 			},
 			{
-				text: `Deselect keyframe`,
+				text: `Deselect keyframes`,
 				func: () => {
 					currentKeyframe = null;
+				},
+				hidden: !showKeyframeTab || !currentKeyframe
+			},
+			{
+				text: `Delete selected keyframes`,
+				func: () => {
+					const i = currentKeyframe.track.indexOf(currentKeyframe);
+					if (i !== -1) {
+						currentKeyframe.track.splice(i, 1);
+						currentKeyframe = null;
+					}
 				},
 				hidden: !showKeyframeTab || !currentKeyframe
 			},
