@@ -279,13 +279,13 @@ const BlendMode = Object.freeze({
 });
 
 class ElementKeyframe {
-	constructor(time, length, start, end, easing, track) {
+	constructor(time, length, start, end, easing, track, useStart) {
 		this.time = time;
 		this.length = length;
-		this.start = start;
+		this.start = start ?? 0;
 		this.end = end;
 		this.easing = easing;
-		this.useStart = false;
+		this.useStart = useStart ?? false;
 		this.track = track;
 		track.push(this);
 	}
@@ -296,6 +296,19 @@ class ElementKeyframe {
 			this.track.splice(i, 1);
 			if (currentKeyframe === this) currentKeyframe = null;
 		}
+	}
+
+	json() {
+		const a = {};
+		a.time = this.time;
+		a.length = this.length;
+		a.end = this.end;
+		a.easing = this.easing;
+		if (this.useStart) {
+			a.useStart = true;
+			a.start = this.start;
+		}
+		return a;
 	}
 }
 
@@ -384,6 +397,25 @@ class Instance {
 			this.shape = ShapeType.Square;
 		}
 		project.instances.push(this);
+	}
+
+	json() {
+		const a = {};
+		a.classType = this.classType;
+		a.children = [];
+		this.children.forEach((v, i) => {
+			a.children[i] = v.json();
+		});
+		a.name = this.name;
+		a.shape = this.shape;
+		a.keyframes = {};
+		for (const [i, v] of Object.entries(this.keyframes)) {
+			a.keyframes[i] = [];
+			v.forEach(k => {
+				a.keyframes[i].push(k.json());
+			});
+		}
+		return a;
 	}
 
 	draw() {
