@@ -289,6 +289,14 @@ class ElementKeyframe {
 		this.track = track;
 		track.push(this);
 	}
+
+	delete() {
+		const i = this.track.indexOf(this);
+		if (i !== -1) {
+			this.track.splice(i, 1);
+			if (currentKeyframe === this) currentKeyframe = null;
+		}
+	}
 }
 
 function getValue(track, time, fallback) {
@@ -568,6 +576,7 @@ document.addEventListener('keydown', e => {
 	if (keysDown.has(e.code)) return;
 	keysDown.add(e.code);
 
+	console.log(e.code);
 	if (e.code == "Space") {
 		// simple enough
 		if (playing) {
@@ -585,6 +594,19 @@ document.addEventListener('keydown', e => {
 		if (playing) {
 			stopAudio();
 			playAudio();
+		}
+	} else if (e.code === 'Delete' || e.code === 'Backspace') {
+		if (lastWindow === 'keyframes') {
+			if (currentKeyframe) currentKeyframe.delete();
+		} else if (lastWindow === 'explorer') {
+			if (currentObject) {
+				if (currentObject.classType === ClassType.Root) {
+					showNotice("you can't delete the root object!", "my bad");
+				} else {
+					currentObject.delete();
+					parseExplorer();
+				}
+			}
 		}
 	}
 });
@@ -858,6 +880,7 @@ function chooseElement(parent) {
 			text: `Insert ${v}`,
 			func: () => {
 				currentObject = new Instance(ClassType[v], parent);
+				lastWindow = 'explorer';
 				parseExplorer();
 			}
 		});
@@ -893,6 +916,8 @@ function getChildN(inst) {
 	// orrrr my logic is just horrible.....
 	throw new Error('unknown child number');
 }
+
+let lastWindow = null;
 
 const explorerRandom = [];
 function drawExplorer(delta) {
@@ -1015,6 +1040,9 @@ function drawExplorer(delta) {
 					erc = false;
 				}
 			}
+			if (hover && ec) {
+				lastWindow = 'explorer';
+			}
 			if (currentRightClickedObject === current.target) {
 				explorerAmt[s] = lerp(explorerAmt[s], 3, t);
 			} else if (currentObject === current.target) {
@@ -1024,6 +1052,7 @@ function drawExplorer(delta) {
 					explorerAmt[s] = lerp(explorerAmt[s], 1, t);
 					if (ec) {
 						currentObject = current.target;
+						lastWindow = 'explorer';
 						ec = false;
 					}
 				} else {
@@ -1325,6 +1354,7 @@ function drawKeyframes(delta) {
 					if (kc) {
 						kc = false;
 						currentKeyframe = k;
+						lastWindow = 'keyframes';
 						$('kflength').value = usingBeats ? (currentKeyframe.length / (60 / project.bpm)) : (currentKeyframe.length);
 						$('kfstart').value = currentKeyframe.start;
 						$('kfend').value = currentKeyframe.end;
@@ -1355,7 +1385,7 @@ function drawKeyframes(delta) {
 			kctx.fill();
 		});
 
-		if (currentKeyframe && hoveredTrack && ! hoveringOverKeyframe) {
+		if (currentKeyframe && hoveredTrack && !hoveringOverKeyframe) {
 			let mouseTime = (addKeyframeAt - 1) * bms + project.bpmOffset;
 
 			const otherfill = new Path2D();
@@ -1388,6 +1418,7 @@ function drawKeyframes(delta) {
 				kc = false;
 				const n = new ElementKeyframe(mouseTime, currentKeyframe.length, currentKeyframe.start, currentKeyframe.end, currentKeyframe.easing, currentObject.keyframes[tracks[hoveredTrack - 1]]);
 				n.useStart = currentKeyframe.useStart;
+				lastWindow = 'keyframes';
 				currentKeyframe = n;
 			}
 		}
@@ -1435,6 +1466,8 @@ function drawKeyframes(delta) {
 				text: `Add keyframe <p class='hover'>(at ${beat + 1}${frac})</p>`,
 				func: () => {
 					const k = new ElementKeyframe((addKeyframeAt - 1) * bms + project.bpmOffset, bms, 0, 0, 0, currentObject.keyframes[tracks[hoveredTrack - 1]]);
+					currentKeyframe = k;
+					lastWindow = 'keyframes';
 				},
 				hidden: !showKeyframeTab || !(hoveredTrack && addKeyframeAt)
 			},
@@ -1447,13 +1480,7 @@ function drawKeyframes(delta) {
 			},
 			{
 				text: `Delete selected keyframes`,
-				func: () => {
-					const i = currentKeyframe.track.indexOf(currentKeyframe);
-					if (i !== -1) {
-						currentKeyframe.track.splice(i, 1);
-						currentKeyframe = null;
-					}
-				},
+				func: () => currentKeyframe.delete(),
 				hidden: !showKeyframeTab || !currentKeyframe
 			},
 			{
