@@ -470,7 +470,6 @@ class Instance {
 						0
 					];
 				})();
-				console.log(w, h);
 				switch (this.shape) {
 					case ShapeType.Square:
 						ctx.beginPath();
@@ -617,7 +616,6 @@ document.addEventListener('keydown', e => {
 	if (keysDown.has(e.code)) return;
 	keysDown.add(e.code);
 
-	console.log(e.code);
 	if (e.code == "Space") {
 		// simple enough
 		if (playing) {
@@ -1512,7 +1510,6 @@ function drawKeyframes(delta) {
 				text: `Add keyframe <p class='hover'>(at ${beat + 1}${frac})</p>`,
 				func: () => {
 					const d = keyframeDefaults[tracks[hoveredTrack - 1]] ?? 0;
-					console.log(d);
 					const k = new ElementKeyframe((addKeyframeAt - 1) * bms + project.bpmOffset, bms, d, d, 0, currentObject.keyframes[tracks[hoveredTrack - 1]]);
 					currentKeyframe = k;
 					updateKeyframeInspector();
