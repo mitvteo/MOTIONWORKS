@@ -89,7 +89,7 @@
 			margin: 0 0.5rem 0.25rem 0.5rem;
 		}
 
-		#inspector input[type="text"] {
+		#inspector input[type="text"], #elshape {
 			display: inline;
 			color: #fff;
 			border: none;
@@ -265,7 +265,7 @@
 			width: 100%;
 		}
 
-		button {
+		button:not(.unstyled) {
 			margin: 1rem 0 0 0;
 			padding: 0 1rem;
 			font-size: 1rem;
@@ -277,8 +277,27 @@
 			transition: background 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
 		}
 
+		button {
+			cursor: pointer;
+		}
+
 		button:hover {
 			background: #444;
+		}
+
+		#elementinspector {
+			padding-top: 1rem;
+		}
+
+		#keyframeinspector, #elementinspector {
+			display: none;
+			height: 100%;
+			width: 100%;
+		}
+
+		#keyframeinspector.visible, #elementinspector.visible {
+			display: flex;
+			flex-direction: column;
 		}
 	</style>
 	<script src="main.js" defer></script>
@@ -307,12 +326,20 @@
 			<canvas id="explorer"></canvas>
 			<canvas id="main"></canvas>
 			<div id="inspector">
-				<canvas id="easing"></canvas>
-				<p><input type="checkbox" id="usebeats" checked> use beats</p>
-				<p>length: <input type="text" id="kflength" inputmode="decimal" placeholder="0"></p>
-				<p><input type="checkbox" id="kfusestart"> use start</p>
-				<p>start: <input type="text" id="kfstart" inputmode="decimal" placeholder="0" disabled></p>
-				<p>end: <input type="text" id="kfend" inputmode="decimal" placeholder="0"></p>
+				<div id="keyframeinspector">
+					<canvas id="easing"></canvas>
+					<p><input type="checkbox" id="usebeats" checked> use beats</p>
+					<p>length: <input type="text" id="kflength" inputmode="decimal" placeholder="0"></p>
+					<p><input type="checkbox" id="kfusestart"> use start</p>
+					<p>start: <input type="text" id="kfstart" inputmode="decimal" placeholder="0" disabled></p>
+					<p>end: <input type="text" id="kfend" inputmode="decimal" placeholder="0"></p>
+				</div>
+				<div id="elementinspector">
+					<p>name: <input type="text" id="elname"></p>
+					<br>
+					<p>shape: <button type="text" id="elshape" class="unstyled">Rectangle</button></p>
+					<p>text: <input type="text" id="eltext"></p>
+				</div>
 			</div>
 		</div>
 		<canvas id="keyframes"></canvas>

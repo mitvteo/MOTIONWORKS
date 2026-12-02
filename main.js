@@ -192,11 +192,13 @@ const IconMap = Object.freeze({
 });
 
 const ShapeType = Object.freeze({
-	Square: 0,
+	Rectangle: 0,
 	Circle: 1,
 	Triangle: 2,
 	RightTriangle: 3,
 });
+
+const MapShapeType = invertEnum(ShapeType);
 
 const KeyframeType = Object.freeze({
 	PositionX: 0,
@@ -289,22 +291,50 @@ const BlendMode = Object.freeze({
 	Difference: 6,
 });
 
+// never done this before it my first time making clipboard handler!!
+async function copy(text, type) {
+	if (type) {
+		await navigator.clipboard.writeText(`[mitvteo-motionworks : ${type}]\n` + text);
+	} else {
+		await navigator.clipboard.writeText(text);
+	}
+}
+
+document.addEventListener('paste', e => {
+	if (e.target.tagName === 'INPUT' ||
+		e.target.tagName === 'TEXTAREA' ||
+		e.target.tagName === 'SELECT' ||
+		e.target.isContentEditable) return;
+	// also replace \r\n with just \n JUST IN CASE cause idk how the clipboard really works
+	const raw = (e.clipboardData).getData('text').replace(/\r\n|\r/g, '\n');
+	const element = '[mitvteo-motionworks : element]\n';
+
+	if (raw.startsWith(element)) {
+		const content = raw.slice(element.length);
+
+		const i = jsonToInstance(JSON.parse(content), currentObject ? ((keysDown.has('ShiftLeft') || keysDown.has('ShiftRight') || currentObject.classType === ClassType.Root) ? currentObject : currentObject.parent) : root);
+		currentObject = i;
+		parseExplorer();
+	}
+});
+
 class ElementKeyframe {
-	constructor(time, length, start, end, easing, track, useStart) {
+	constructor(time, length, start, end, easing, element, track, useStart) {
 		this.time = time;
 		this.length = length;
 		this.start = start ?? 0;
 		this.end = end;
 		this.easing = easing;
 		this.useStart = useStart ?? false;
+		this.element = element;
 		this.track = track;
-		track.push(this);
+		element.keyframes[track].push(this);
 	}
 
 	delete() {
-		const i = this.track.indexOf(this);
+		const i = this.element.keyframes[this.track].indexOf(this);
 		if (i !== -1) {
-			this.track.splice(i, 1);
+			this.element.keyframes[this.track].splice(i, 1);
 			if (currentKeyframe === this) currentKeyframe = null;
 		}
 	}
@@ -315,12 +345,17 @@ class ElementKeyframe {
 		a.length = this.length;
 		a.end = this.end;
 		a.easing = this.easing;
+		a.track = this.track;
 		if (this.useStart) {
 			a.useStart = true;
 			a.start = this.start;
 		}
 		return a;
 	}
+}
+
+function jsonToKeyframe(obj, element) {
+	return new ElementKeyframe(obj.time, obj.length, obj.start, obj.end, obj.easing, element, obj.track, obj.useStart);
 }
 
 function getValue(track, time, fallback) {
@@ -405,7 +440,7 @@ class Instance {
 			this.name = "Root";
 		}
 		if (classType === ClassType.Shape) {
-			this.shape = ShapeType.Square;
+			this.shape = ShapeType.Rectangle;
 		}
 		project.instances.push(this);
 	}
@@ -418,7 +453,9 @@ class Instance {
 			a.children[i] = v.json();
 		});
 		a.name = this.name;
-		a.shape = this.shape;
+		a.extra = {
+			shape: this.shape
+		};
 		a.keyframes = {};
 		for (const [i, v] of Object.entries(this.keyframes)) {
 			a.keyframes[i] = [];
@@ -477,7 +514,7 @@ class Instance {
 					];
 				})();
 				switch (this.shape) {
-					case ShapeType.Square:
+					case ShapeType.Rectangle:
 						ctx.beginPath();
 						ctx.rect(w * -(1 - ax), h * -(1 - ay), w, h);
 						ctx.globalAlpha = a;
@@ -527,6 +564,26 @@ class Instance {
 			}
 		});
 	}
+}
+
+function jsonToInstance(obj, parent) {
+	const a = new Instance(obj.classType, parent);
+	a.name = obj.name;
+	if (obj.extra) {
+		for (const [i, v] of Object.entries(obj.extra)) {
+			a[i] = v;
+		}
+	}
+	for (const [i, v] of Object.entries(obj.keyframes)) {
+		v.forEach(k => {
+			k.track = i;
+			jsonToKeyframe(k, a);
+		});
+	}
+	obj.children.forEach(v => {
+		jsonToInstance(v, a);
+	});
+	return a;
 }
 
 function applyLayout() {
@@ -650,6 +707,14 @@ document.addEventListener('keydown', e => {
 				} else {
 					currentObject.delete();
 					parseExplorer();
+				}
+			}
+		}
+	} else if (e.ctrlKey) {
+		if (e.code === 'KeyC') {
+			if (lastWindow === 'explorer') {
+				if (currentObject) {
+					copy(JSON.stringify(currentObject.json()), 'element');
 				}
 			}
 		}
@@ -1015,7 +1080,7 @@ function drawExplorer(delta) {
 							}
 						},
 						{
-							text: "Delete element",
+							text: "Delete element <p class='hover'>[Delete]</p>",
 							func: () => {
 								current.target.delete();
 								parseExplorer();
@@ -1508,7 +1573,7 @@ function drawKeyframes(delta) {
 
 			if (kc) {
 				kc = false;
-				const n = new ElementKeyframe(mouseTime, currentKeyframe.length, currentKeyframe.start, currentKeyframe.end, currentKeyframe.easing, currentObject.keyframes[tracks[hoveredTrack - 1]]);
+				const n = new ElementKeyframe(mouseTime, currentKeyframe.length, currentKeyframe.start, currentKeyframe.end, currentKeyframe.easing, currentObject, tracks[hoveredTrack - 1]);
 				n.useStart = currentKeyframe.useStart;
 				kdragunsure = true;
 				kdragtarget = n;
@@ -1565,7 +1630,7 @@ function drawKeyframes(delta) {
 				text: `Add keyframe <p class='hover'>(at ${beat + 1}${frac})</p>`,
 				func: () => {
 					const d = keyframeDefaults[tracks[hoveredTrack - 1]] ?? 0;
-					const k = new ElementKeyframe((addKeyframeAt - 1) * bms + project.bpmOffset, bms, d, d, 0, currentObject.keyframes[tracks[hoveredTrack - 1]]);
+					const k = new ElementKeyframe((addKeyframeAt - 1) * bms + project.bpmOffset, bms, d, d, 0, currentObject, tracks[hoveredTrack - 1]);
 					currentKeyframe = k;
 					updateKeyframeInspector();
 					lastWindow = 'keyframes';
@@ -1580,7 +1645,7 @@ function drawKeyframes(delta) {
 				hidden: !showKeyframeTab || !currentKeyframe
 			},
 			{
-				text: `Delete selected keyframes`,
+				text: `Delete selected keyframes <p class='hover'>[Delete]</p>`,
 				func: () => currentKeyframe.delete(),
 				hidden: !showKeyframeTab || !currentKeyframe
 			},
@@ -1786,6 +1851,12 @@ function updateInspector() {
 	const [width, height] = resize(iCanvas);
 	ictx.fillStyle = "#222";
 	ictx.fillRect(0, 0, width, height);
+
+	if (lastWindow === 'keyframes') $('keyframeinspector').classList.add('visible');
+	else $('keyframeinspector').classList.remove('visible');
+
+	if (lastWindow === 'explorer') $('elementinspector').classList.add('visible');
+	else $('elementinspector').classList.remove('visible');
 
 	if (currentKeyframe) {
 		ictx.strokeStyle = "#fb0"; // idk why but my mind INSISTS this be orange instead of blue even though it doesnt mathc
