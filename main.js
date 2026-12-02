@@ -669,12 +669,19 @@ document.addEventListener('mouseup', e => md = false);
 const keysDown = new Set();
 
 document.addEventListener('keydown', e => {
-	// had to look this up
-	// why is nothing intuitive and autocompleted here
-	if (e.target.tagName === 'INPUT' ||
-		e.target.tagName === 'TEXTAREA' ||
-		e.target.tagName === 'SELECT' ||
-		e.target.isContentEditable) return;
+	// raghhhhh why does space change the checkbox
+	if (e.target.matches('input[type="checkbox"]') && e.code === 'Space') {
+		e.preventDefault();
+		e.target.blur();
+	} else {
+		// had to look this up
+		// why is nothing intuitive and autocompleted here
+
+		if (e.target.tagName === 'INPUT' ||
+			e.target.tagName === 'TEXTAREA' ||
+			e.target.tagName === 'SELECT' ||
+			e.target.isContentEditable) return; 
+	}
 
 	if (keysDown.has(e.code)) return;
 	keysDown.add(e.code);
