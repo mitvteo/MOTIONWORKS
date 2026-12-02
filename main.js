@@ -343,7 +343,7 @@ function getValue(track, time, fallback) {
 			}
 		} else {
 			const passed = time - (kf.time + kf.length);
-			if (passed >= 0 && passed < lastTime) {
+			if (passed >= 0 && passed <= lastTime) {
 				last = kf.end;
 			}
 		}
