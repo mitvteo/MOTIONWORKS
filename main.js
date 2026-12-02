@@ -1438,7 +1438,7 @@ function drawKeyframes(delta) {
 			if (kdragging === 'time') {
 				kdragtarget.time = Math.round((mouseAt - kdragoffset - project.bpmOffset) / bms) * bms + project.bpmOffset;
 			} else if (kdragging === 'length') {
-				kdragtarget.length = Math.max(Math.round((mouseAt - project.bpmOffset) / bms) * bms + project.bpmOffset - kdragtarget.time);
+				kdragtarget.length = Math.max(Math.round((mouseAt - project.bpmOffset) / bms) * bms + project.bpmOffset - kdragtarget.time, 0);
 			}
 		}
 		if (kmu || !km) {
