@@ -341,13 +341,12 @@ class ElementKeyframe {
 
 	json() {
 		const a = {};
-		a.time = this.time;
-		a.length = this.length;
+		a.t = this.time;
+		a.len = this.length;
 		a.end = this.end;
-		a.easing = this.easing;
+		a.ease = this.easing;
 		a.track = this.track;
 		if (this.useStart) {
-			a.useStart = true;
 			a.start = this.start;
 		}
 		return a;
@@ -355,7 +354,7 @@ class ElementKeyframe {
 }
 
 function jsonToKeyframe(obj, element) {
-	return new ElementKeyframe(obj.time, obj.length, obj.start, obj.end, obj.easing, element, obj.track, obj.useStart);
+	return new ElementKeyframe(obj.t, obj.len, obj.start, obj.end, obj.ease, element, obj.track, obj.start !== undefined);
 }
 
 function getValue(track, time, fallback) {
@@ -458,10 +457,12 @@ class Instance {
 		};
 		a.keyframes = {};
 		for (const [i, v] of Object.entries(this.keyframes)) {
-			a.keyframes[i] = [];
-			v.forEach(k => {
-				a.keyframes[i].push(k.json());
-			});
+			if (v.length > 0) {
+				a.keyframes[i] = [];
+				v.forEach(k => {
+					a.keyframes[i].push(k.json());
+				});
+			}
 		}
 		return a;
 	}
