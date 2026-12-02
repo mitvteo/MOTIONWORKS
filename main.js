@@ -239,6 +239,8 @@ const keyframeDefaults = {
 	[KeyframeType.ArcStart]: 0,
 	[KeyframeType.ArcEnd]: 360,
 	[KeyframeType.Scale]: 1,
+	[KeyframeType.AnchorX]: 0.5,
+	[KeyframeType.AnchorY]: 0.5,
 }
 
 const MapKeyframeType = invertEnum(KeyframeType);
@@ -427,6 +429,10 @@ class Instance {
 		return a;
 	}
 
+	value(n) {
+		return getValue(this.keyframes[n], timePosition, keyframeDefaults[n] ?? 0);
+	}
+
 	draw() {
 		// TODO after making keyframes detect if current time is in range
 		// if not dont render
@@ -436,9 +442,9 @@ class Instance {
 		const oldTransform = ctx.getTransform();
 		const [x, y, r] = (() => {
 			return [
-				getValue(this.keyframes[KeyframeType.PositionX], timePosition, 0),
-				getValue(this.keyframes[KeyframeType.PositionY], timePosition, 0),
-				getValue(this.keyframes[KeyframeType.Rotation], timePosition, 0)
+				this.value(KeyframeType.PositionX),
+				this.value(KeyframeType.PositionY),
+				this.value(KeyframeType.Rotation)
 			];
 		})();
 
@@ -456,14 +462,14 @@ class Instance {
 			case ClassType.Shape:
 				const [w, h, r, g, b, a, ax, ay, or, og, ob, oa] = (() => {
 					return [
-						getValue(this.keyframes[KeyframeType.Width], timePosition, 0),
-						getValue(this.keyframes[KeyframeType.Height], timePosition, 0),
-						127,
-						127,
-						127,
-						1,
-						0.5,
-						0.5,
+						this.value(KeyframeType.Width),
+						this.value(KeyframeType.Height),
+						this.value(KeyframeType.ColorR),
+						this.value(KeyframeType.ColorG),
+						this.value(KeyframeType.ColorB),
+						this.value(KeyframeType.Alpha),
+						this.value(KeyframeType.AnchorX),
+						this.value(KeyframeType.AnchorY),
 						0,
 						0,
 						0,
@@ -1140,9 +1146,17 @@ function drawExplorer(delta) {
 let kmx = 0;
 let kmy = 0;
 let km = false;
+let kmu = false;
 let kc = false;
 let krc = false;
 let rightClickedTrack = null;
+
+let kdragmsx = 0;
+let kdragmsy = 0;
+let kdragunsure = false;
+let kdragging = null;
+let kdragtarget = null;
+let kdragoffset = null;
 
 kCanvas.addEventListener('mouseenter', e => km = true);
 kCanvas.addEventListener('mouseleave', e => km = false);
@@ -1155,6 +1169,11 @@ kCanvas.addEventListener('mousemove', e => {
 kCanvas.addEventListener('mousedown', e => {
 	if (e.button === 0) {
 		kc = true;
+	}
+});
+kCanvas.addEventListener('mouseup', e => {
+	if (e.button === 0) {
+		kmu = true;
 	}
 });
 kCanvas.addEventListener('contextmenu', e => {
@@ -1342,14 +1361,33 @@ function drawKeyframes(delta) {
 		kctx.strokeRect(metroStart + offset, scaleMult * 0.2, scaleMult * 0.6, scaleMult * 0.6);
 	}
 	const tracks = currentObject ? PropertyTypes[currentObject.classType] : null;
+	const mouseAt = (kx + ((mx - keyframeTitleWidth) / waveformWidth) * ks);
 	let hoveredTrack = tracks && km && Math.floor((kmy - 20 + kfScroll) / 32 + 1);
 	if (hoveredTrack && hoveredTrack > tracks.length) {
 		hoveredTrack = false;
+	}
+	if (kdragtarget) {
+		if (kdragunsure && Math.hypot(kmx - kdragmsx, kmy - kdragmsy) > window.innerWidth / 2000) kdragunsure = false;
+		if (!kdragunsure) {
+			updateKeyframeInspector();
+			if (kdragging === 'time') {
+				kdragtarget.time = Math.round((mouseAt - kdragoffset - project.bpmOffset) / bms) * bms + project.bpmOffset;
+			} else if (kdragging === 'length') {
+				kdragtarget.length = Math.max(Math.round((mouseAt - project.bpmOffset) / bms) * bms + project.bpmOffset - kdragtarget.time);
+			}
+		}
+		if (kmu || !km) {
+			kdragging = null;
+			kdragtarget = null;
+		}
 	}
 	let hoveringOverKeyframe = false;
 	let addKeyframeAt = null;
 	const THEGOLDENSIGMA = Math.sqrt(2);
 	if (tracks) {
+		if (kfTargetScroll > (tracks.length - 2) * 32) {
+			kfTargetScroll = lerp(kfTargetScroll, (tracks.length - 2) * 32, t);
+		}
 		// a lot of hot GARBAGEEE below.......
 		tracks.forEach((p, i) => {
 			kctx.beginPath();
@@ -1361,7 +1399,7 @@ function drawKeyframes(delta) {
 				kctx.fillStyle = "#fff1";
 				kctx.fillRect(0, i * 32 + 20 - kfScroll, width, 32);
 
-				addKeyframeAt = Math.round((kx + ((mx - keyframeTitleWidth) / waveformWidth) * ks - project.bpmOffset) / bms) + 1;
+				addKeyframeAt = Math.round((mouseAt - project.bpmOffset) / bms) + 1;
 			}
 			kctx.save();
 			kctx.translate(keyframeTitleWidth, (i + 0.5) * 32 + 20 - kfScroll);
@@ -1392,17 +1430,28 @@ function drawKeyframes(delta) {
 				const end = (k.time + k.length - kx) / ks * waveformWidth;
 				(currentKeyframe === k ? highlightedbody : otherfill).rect(end + keyframeTitleWidth, -size / 2 + (i + 0.5) * 32 + 20 - kfScroll, (pos - end), size);
 				if (
-					(kmx - keyframeTitleWidth) > pos &&
-					(kmx - keyframeTitleWidth) < end &&
+					(kmx - keyframeTitleWidth) > pos - size / 2 &&
+					(kmx - keyframeTitleWidth) < end + size / 2 &&
 					kmy > (i) * 32 + 20 - kfScroll &&
 					kmy < (i + 1) * 32 + 20 - kfScroll
 				) {
 					hoveringOverKeyframe = true;
 					if (kc) {
+						kdragunsure = true;
+						kdragtarget = k;
+						kdragmsx = kmx;
+						kdragmsy = kmy;
+						if ((kmx - keyframeTitleWidth) > end - size / 2) {
+							kdragging = 'length';
+							kdragoffset = 0;
+						} else {
+							kdragging = 'time';
+							kdragoffset = mouseAt - k.time;
+						}
 						kc = false;
 						currentKeyframe = k;
-						lastWindow = 'keyframes';
 						updateKeyframeInspector();
+						lastWindow = 'keyframes';
 					}
 				}
 			});
@@ -1428,7 +1477,7 @@ function drawKeyframes(delta) {
 			kctx.fill();
 		});
 
-		if (currentKeyframe && hoveredTrack && !hoveringOverKeyframe) {
+		if (currentKeyframe && hoveredTrack && !hoveringOverKeyframe && !kdragtarget) {
 			let mouseTime = (addKeyframeAt - 1) * bms + project.bpmOffset;
 
 			const otherfill = new Path2D();
@@ -1461,6 +1510,12 @@ function drawKeyframes(delta) {
 				kc = false;
 				const n = new ElementKeyframe(mouseTime, currentKeyframe.length, currentKeyframe.start, currentKeyframe.end, currentKeyframe.easing, currentObject.keyframes[tracks[hoveredTrack - 1]]);
 				n.useStart = currentKeyframe.useStart;
+				kdragunsure = true;
+				kdragtarget = n;
+				kdragmsx = kmx;
+				kdragmsy = kmy;
+				kdragging = 'length';
+				kdragoffset = 0;
 				lastWindow = 'keyframes';
 				currentKeyframe = n;
 				updateKeyframeInspector();
@@ -1622,6 +1677,7 @@ function drawKeyframes(delta) {
 			}
 		], showKeyframeTab ? 'keyframes' : 'timeline');
 	}
+	kmu = false;
 }
 
 function drawViewport() {
