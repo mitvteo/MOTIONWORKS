@@ -253,12 +253,13 @@ const PropertyTypes = (() => {
 	const PropertyTypesBases = {
 		object: [0, 1, 2],
 		ui: [3, 4, 5, 6, 7, 8, 9, 10],
+		uiObject: [16, 17, 18, 19, 20]
 	}
 
 	const ClassTypeBases = {
 		0: ['object', 15],
-		1: ['object', 'ui', 16, 17, 18, 19],
-		2: ['object', 'ui', 13, 14],
+		1: ['object', 'ui', 'uiObject'],
+		2: ['object', 'ui', 13, 14, 'uiObject'],
 		3: ['object', 'ui'],
 		4: ['object', 15]
 	}
@@ -498,7 +499,7 @@ class Instance {
 
 		switch (this.classType) { // i still gotta draw myself
 			case ClassType.Shape:
-				const [w, h, r, g, b, a, ax, ay, or, og, ob, oa] = (() => {
+				const [w, h, r, g, b, a, ax, ay, or, og, ob, oa, ot] = (() => {
 					return [
 						this.value(KeyframeType.Width),
 						this.value(KeyframeType.Height),
@@ -508,10 +509,11 @@ class Instance {
 						this.value(KeyframeType.Alpha),
 						this.value(KeyframeType.AnchorX),
 						this.value(KeyframeType.AnchorY),
-						0,
-						0,
-						0,
-						0
+						this.value(KeyframeType.OutlineR),
+						this.value(KeyframeType.OutlineG),
+						this.value(KeyframeType.OutlineB),
+						this.value(KeyframeType.OutlineAlpha),
+						this.value(KeyframeType.OutlineThickness)
 					];
 				})();
 				switch (this.shape) {
@@ -521,8 +523,9 @@ class Instance {
 						ctx.globalAlpha = a;
 						ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
 						ctx.fill();
+						ctx.lineWidth = ot;
 						ctx.globalAlpha = oa;
-						ctx.fillStyle = `rgb(${or}, ${og}, ${ob})`;
+						ctx.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
 						ctx.stroke();
 						ctx.globalAlpha = 1;
 						break;
@@ -568,6 +571,11 @@ class Instance {
 }
 
 function jsonToInstance(obj, parent) {
+	if (obj.classType === ClassType.Root) {
+		showNotice("looks like you copied the root object.<br>we currently don't support importing yet... check back later.");
+		return;
+	}
+
 	const a = new Instance(obj.classType, parent);
 	a.name = obj.name;
 	if (obj.extra) {
@@ -968,7 +976,7 @@ function showNotice(text, button) {
 	$('notice').classList.add('visible');
 
 	$('noticecontent').innerHTML = text;
-	$('closenotice').innerText = button;
+	$('closenotice').innerText = button ?? 'ok';
 }
 
 function hideContextMenu() {
