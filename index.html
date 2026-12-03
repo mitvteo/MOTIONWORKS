@@ -89,7 +89,8 @@
 			margin: 0 0.5rem 0.25rem 0.5rem;
 		}
 
-		#inspector input[type="text"], #elshape {
+		#inspector input[type="text"],
+		#elshape {
 			display: inline;
 			color: #fff;
 			border: none;
@@ -289,15 +290,21 @@
 			padding-top: 1rem;
 		}
 
-		#keyframeinspector, #elementinspector {
+		#keyframeinspector,
+		#elementinspector {
 			display: none;
 			height: 100%;
 			width: 100%;
 		}
 
-		#keyframeinspector.visible, #elementinspector.visible {
+		#keyframeinspector.visible,
+		#elementinspector.visible {
 			display: flex;
 			flex-direction: column;
+		}
+
+		p:has(.hidden) {
+			display: none !important;
 		}
 	</style>
 	<script src="main.js" defer></script>
@@ -339,6 +346,8 @@
 					<br>
 					<p>shape: <button type="text" id="elshape" class="unstyled">Rectangle</button></p>
 					<p>text: <input type="text" id="eltext"></p>
+					<p>font: <input type="text" id="elfont"></p>
+					<p><input type="checkbox" id="elbold"> bolded</p>
 				</div>
 			</div>
 		</div>

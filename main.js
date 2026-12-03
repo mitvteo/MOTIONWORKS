@@ -31,6 +31,7 @@ const lerp = (a, b, t) => a * (1 - t) + b * t;
 // i lvoe messy naming schemes!!
 /** @type {HTMLCanvasElement} */
 const main = $('main');
+/** @type {CanvasRenderingContext2D} */
 const ctx = main.getContext('2d');
 /** @type {HTMLCanvasElement} */
 const kCanvas = $('keyframes');
@@ -442,6 +443,11 @@ class Instance {
 		if (classType === ClassType.Shape) {
 			this.shape = ShapeType.Rectangle;
 		}
+		if (classType === ClassType.Text) {
+			this.text = 'Text';
+			this.font = 'DM Sans';
+			this.bold = false;
+		}
 		project.instances.push(this);
 	}
 
@@ -454,7 +460,10 @@ class Instance {
 		});
 		a.name = this.name;
 		a.extra = {
-			shape: this.shape
+			shape: this.shape,
+			text: this.text,
+			font: this.font,
+			bold: this.bold
 		};
 		a.keyframes = {};
 		for (const [i, v] of Object.entries(this.keyframes)) {
@@ -499,36 +508,73 @@ class Instance {
 
 		switch (this.classType) { // i still gotta draw myself
 			case ClassType.Shape:
-				const [w, h, r, g, b, a, ax, ay, or, og, ob, oa, ot] = (() => {
-					return [
-						this.value(KeyframeType.Width),
-						this.value(KeyframeType.Height),
-						this.value(KeyframeType.ColorR),
-						this.value(KeyframeType.ColorG),
-						this.value(KeyframeType.ColorB),
-						this.value(KeyframeType.Alpha),
-						this.value(KeyframeType.AnchorX),
-						this.value(KeyframeType.AnchorY),
-						this.value(KeyframeType.OutlineR),
-						this.value(KeyframeType.OutlineG),
-						this.value(KeyframeType.OutlineB),
-						this.value(KeyframeType.OutlineAlpha),
-						this.value(KeyframeType.OutlineThickness)
-					];
-				})();
-				switch (this.shape) {
-					case ShapeType.Rectangle:
-						ctx.beginPath();
-						ctx.rect(w * -(1 - ax), h * -(1 - ay), w, h);
-						ctx.globalAlpha = a;
-						ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-						ctx.fill();
-						ctx.lineWidth = ot;
-						ctx.globalAlpha = oa;
-						ctx.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
-						ctx.stroke();
-						ctx.globalAlpha = 1;
-						break;
+				{
+					const [w, h, r, g, b, a, ax, ay, or, og, ob, oa, ot] = (() => {
+						return [
+							this.value(KeyframeType.Width),
+							this.value(KeyframeType.Height),
+							this.value(KeyframeType.ColorR),
+							this.value(KeyframeType.ColorG),
+							this.value(KeyframeType.ColorB),
+							this.value(KeyframeType.Alpha),
+							this.value(KeyframeType.AnchorX),
+							this.value(KeyframeType.AnchorY),
+							this.value(KeyframeType.OutlineR),
+							this.value(KeyframeType.OutlineG),
+							this.value(KeyframeType.OutlineB),
+							this.value(KeyframeType.OutlineAlpha),
+							this.value(KeyframeType.OutlineThickness)
+						];
+					})();
+					switch (this.shape) {
+						case ShapeType.Rectangle:
+							ctx.beginPath();
+							ctx.rect(w * -(ax), h * -(1 - ay), w, h);
+							ctx.globalAlpha = a;
+							ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+							ctx.fill();
+							ctx.lineWidth = ot;
+							ctx.globalAlpha = oa;
+							ctx.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
+							ctx.stroke();
+							ctx.globalAlpha = 1;
+							break;
+					}
+				}
+				break;
+			case ClassType.Text:
+				{
+					const [w, h, r, g, b, a, ax, ay, or, og, ob, oa, ot] = (() => {
+						return [
+							this.value(KeyframeType.Width),
+							this.value(KeyframeType.Height),
+							this.value(KeyframeType.ColorR),
+							this.value(KeyframeType.ColorG),
+							this.value(KeyframeType.ColorB),
+							this.value(KeyframeType.Alpha),
+							this.value(KeyframeType.AnchorX),
+							this.value(KeyframeType.AnchorY),
+							this.value(KeyframeType.OutlineR),
+							this.value(KeyframeType.OutlineG),
+							this.value(KeyframeType.OutlineB),
+							this.value(KeyframeType.OutlineAlpha),
+							this.value(KeyframeType.OutlineThickness)
+						];
+					})();
+					ctx.font = `${this.bold ? 'bold ' : ''} 50px "${this.font}"`;
+					const size = ctx.measureText(this.text);
+					const t = ctx.getTransform();
+					ctx.globalAlpha = a;
+					ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+					// ctx.fillText(this.text, w * -(ax), h * -(1 - ay));
+					ctx.scale(w / 100, h / 100);
+					ctx.fillText(this.text, size.width * -(ax), (-25) * -(1 - ay));
+					ctx.lineWidth = ot;
+					ctx.globalAlpha = oa;
+					ctx.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
+					ctx.strokeText(this.text, size.width * -(ax), (-25) * -(1 - ay));
+					ctx.globalAlpha = 1;
+					ctx.setTransform(t);
 				}
 				break;
 			case ClassType.Root:
@@ -1008,6 +1054,7 @@ function chooseElement(parent) {
 				currentObject = new Instance(ClassType[v], parent);
 				lastWindow = 'explorer';
 				parseExplorer();
+				updateElementInspector();
 			}
 		});
 	});
@@ -1091,6 +1138,7 @@ function drawExplorer(delta) {
 								currentRightClickedObject = current.target;
 								showTextInput(t => {
 									current.target.name = t;
+									updateElementInspector();
 									parseExplorer();
 								}, `Rename ${current.target.name} to...`, true);
 							}
@@ -1178,6 +1226,7 @@ function drawExplorer(delta) {
 					explorerAmt[s] = lerp(explorerAmt[s], 1, t);
 					if (ec) {
 						currentObject = current.target;
+						updateElementInspector();
 						lastWindow = 'explorer';
 						ec = false;
 					}
@@ -1338,6 +1387,11 @@ function updateKeyframeInspector() {
 	$('kfend').value = currentKeyframe.end;
 	$('kfusestart').checked = currentKeyframe.useStart;
 	$('kfstart').disabled = !currentKeyframe.useStart;
+}
+
+function updateElementInspector() {
+	$('eltext').value = currentObject.text;
+	$('elfont').value = currentObject.font;
 }
 
 let kfTargetScroll = 0;
@@ -1661,7 +1715,7 @@ function drawKeyframes(delta) {
 				hidden: !showKeyframeTab || !currentKeyframe
 			},
 			{
-				text: `Delete selected keyframes <p class='hover'>[Delete]</p>`,
+				text: `Delete keyframes <p class='hover'>[Delete]</p>`,
 				func: () => currentKeyframe.delete(),
 				hidden: !showKeyframeTab || !currentKeyframe
 			},
@@ -1855,6 +1909,18 @@ $('kfend').addEventListener('input', e => {
 	}
 });
 
+$('eltext').addEventListener('input', e => {
+	if (currentObject.text !== undefined) currentObject.text = $('eltext').value;
+});
+
+$('elfont').addEventListener('input', e => {
+	if (currentObject.font !== undefined) currentObject.font = $('elfont').value;
+});
+
+$('elbold').addEventListener('change', e => {
+	if (currentObject.bold !== undefined) currentObject.bold = $('elbold').checked;
+});
+
 ['kflength', 'kfstart', 'kfend'].forEach(n => {
 	$(n).addEventListener('keydown', e => {
 		if (e.code === 'Enter') {
@@ -1868,13 +1934,28 @@ function updateInspector() {
 	ictx.fillStyle = "#222";
 	ictx.fillRect(0, 0, width, height);
 
-	if (lastWindow === 'keyframes') $('keyframeinspector').classList.add('visible');
+	if (lastWindow === 'keyframes' && currentKeyframe) $('keyframeinspector').classList.add('visible');
 	else $('keyframeinspector').classList.remove('visible');
 
-	if (lastWindow === 'explorer') $('elementinspector').classList.add('visible');
-	else $('elementinspector').classList.remove('visible');
+	if (lastWindow === 'explorer' && currentObject) {
+		$('elementinspector').classList.add('visible');
 
-	if (currentKeyframe) {
+		if (currentObject.classType === ClassType.Shape) $('elshape').classList.remove('hidden');
+		else $('elshape').classList.add('hidden');
+
+		if (currentObject.classType === ClassType.Text) {
+			$('eltext').classList.remove('hidden');
+			$('elfont').classList.remove('hidden');
+			$('elbold').classList.remove('hidden');
+		}
+		else {
+			$('eltext').classList.add('hidden');
+			$('elfont').classList.add('hidden');
+			$('elbold').classList.add('hidden');
+		}
+	} else $('elementinspector').classList.remove('visible');
+
+	if (currentKeyframe && lastWindow === 'keyframes') {
 		ictx.strokeStyle = "#fb0"; // idk why but my mind INSISTS this be orange instead of blue even though it doesnt mathc
 		ictx.lineWidth = 3;
 		const t = (timePosition - currentKeyframe.time) / currentKeyframe.length;
