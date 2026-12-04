@@ -398,6 +398,7 @@ function getValue(track, time, fallback) {
 const project = {
 	instances: [],
 	audio: null,
+	audioRaw: null,
 	resolution: { w: 1920, h: 1080 },
 	bpm: 60,
 	bpmOffset: 0,
@@ -408,12 +409,13 @@ function projectToJSON() {
 		resolution: project.resolution,
 		bpm: project.bpm,
 		bpmOffset: project.bpmOffset,
+		audio: new Uint8Array(project.audioRaw).toBase64(),
 		root: root.json()
 	}
 	return JSON.stringify(a);
 }
 
-function importJSONProject(json) {
+async function importJSONProject(json) {
 	const data = JSON.parse(json);
 
 	project.resolution.w = data.resolution.w;
@@ -421,6 +423,10 @@ function importJSONProject(json) {
 	
 	project.bpm = data.bpm;
 	project.bpmOffset = data.bpmOffset;
+
+	project.audioRaw = Uint8Array.fromBase64(data.audio).buffer;
+	const audioBuffer = await audio.decodeAudioData(project.audioRaw);
+	project.audio = audioBuffer;
 
 	for (let i = project.instances.length - 1; i >= 0; i--) {
 		if (project.instances[i] !== root) {
@@ -822,6 +828,17 @@ document.addEventListener('keydown', e => {
 					copy(JSON.stringify(currentObject.json()), 'element');
 				}
 			}
+		} else if (e.code === 'KeyS') {
+			const url = URL.createObjectURL(new Blob([projectToJSON()], { type: 'application/json' }));
+			const link = document.createElement('a');
+			link.href = url;
+			link.download = `${"project"}.motionworks`; // temporary!! TODO when i add project naming
+
+			document.body.appendChild(link);
+			link.click();
+
+			document.body.removeChild(link);
+			URL.revokeObjectURL(url);
 		}
 	}
 });
@@ -841,18 +858,23 @@ document.body.addEventListener('drop', async (e) => {
 
 	let type = null;
 	const file = e.dataTransfer.files[0];
-	if (file && file.type.startsWith('audio/')) {
-		type = 'audio';
+	if (file) {
+		if (file.type.startsWith('audio/')) type = 'audio';
+		else if (file.name.includes('.motionworks')) type = 'project';
 	}
 
 	if (type === 'audio') {
 		try {
 			const arrayBuffer = await file.arrayBuffer();
+			project.audioRaw = arrayBuffer.slice();
 			const audioBuffer = await audio.decodeAudioData(arrayBuffer);
 			project.audio = audioBuffer;
 		} catch (err) {
 			showNotice("the audio file supplied was either corrupted, not recognized, or unreadable by your browser...", 'ok');
 		}
+	} else {
+		const json = await file.text();
+		importJSONProject(json);
 	}
 });
 
