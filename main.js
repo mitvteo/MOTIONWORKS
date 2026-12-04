@@ -382,6 +382,7 @@ function getValue(track, time, fallback) {
 			const passed = time - (kf.time + kf.length);
 			if (passed >= 0 && passed <= lastTime) {
 				last = kf.end;
+				lastTime = passed;
 			}
 		}
 	}
@@ -410,6 +411,34 @@ function projectToJSON() {
 		root: root.json()
 	}
 	return JSON.stringify(a);
+}
+
+function importJSONProject(json) {
+	const data = JSON.parse(json);
+
+	project.resolution.w = data.resolution.w;
+	project.resolution.h = data.resolution.h;
+	
+	project.bpm = data.bpm;
+	project.bpmOffset = data.bpmOffset;
+
+	for (let i = project.instances.length - 1; i >= 0; i--) {
+		if (project.instances[i] !== root) {
+			project.instances.splice(i, 1);
+		}
+	}
+
+	root.name = data.root.name;
+	for (const [i, v] of Object.entries(data.root.keyframes)) {
+		v.forEach(k => {
+			k.track = i;
+			jsonToKeyframe(k, root);
+		});
+	}
+	data.root.children.forEach(v => {
+		jsonToInstance(v, root);
+	});
+	parseExplorer();
 }
 
 let highlightedPosition = null;
