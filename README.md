@@ -14,6 +14,11 @@ Many features aren't shown in menus yet, but all of these "missing" features can
 whenever you right click. <br>
 Try right clicking everything in the app to find them!
 
+There aren't any good animation programs out there that are really good for my uses (other 
+than adobe after effects but its paid), so I made this. This is a small 2D animation website, which
+can be used to make many things, but I'm focusing on motion graphics.
+It's here for everyone to use now!
+
 <br><br><br><br>
 
 ## Developing

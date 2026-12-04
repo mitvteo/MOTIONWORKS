@@ -244,6 +244,7 @@ const keyframeDefaults = {
 	[KeyframeType.Scale]: 1,
 	[KeyframeType.AnchorX]: 0.5,
 	[KeyframeType.AnchorY]: 0.5,
+	[KeyframeType.TypeOut]: 1,
 }
 
 const MapKeyframeType = invertEnum(KeyframeType);
@@ -369,7 +370,7 @@ function getValue(track, time, fallback) {
 		/** @type {ElementKeyframe} */
 		const kf = track[i];
 
-		if (time > kf.time && time < kf.time + kf.length && !current) {
+		if (time >= kf.time && time < kf.time + kf.length && !current) {
 			const t = (time - kf.time) / kf.length;
 			if (kf.useStart) return lerp(kf.start, kf.end, ease(kf.easing, t));
 			else {
@@ -399,6 +400,16 @@ const project = {
 	resolution: { w: 1920, h: 1080 },
 	bpm: 60,
 	bpmOffset: 0,
+};
+
+function projectToJSON() {
+	const a = {
+		resolution: project.resolution,
+		bpm: project.bpm,
+		bpmOffset: project.bpmOffset,
+		root: root.json()
+	}
+	return JSON.stringify(a);
 }
 
 let highlightedPosition = null;
@@ -561,6 +572,8 @@ class Instance {
 							this.value(KeyframeType.OutlineThickness)
 						];
 					})();
+					const spacing = this.value(KeyframeType.LetterSpacing);
+					ctx.letterSpacing = `${spacing}px`;
 					ctx.font = `${this.bold ? 'bold ' : ''} 50px "${this.font}"`;
 					const size = ctx.measureText(this.text);
 					const t = ctx.getTransform();
@@ -568,11 +581,12 @@ class Instance {
 					ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
 					// ctx.fillText(this.text, w * -(ax), h * -(1 - ay));
 					ctx.scale(w / 100, h / 100);
-					ctx.fillText(this.text, size.width * -(ax), (-25) * -(1 - ay));
+					const shortened = this.text.slice(0, this.value(KeyframeType.TypeOut) * (this.text.length + 1));
+					ctx.fillText(shortened, size.width * -(ax) + spacing / 2, (-25) * -(1 - ay));
 					ctx.lineWidth = ot;
 					ctx.globalAlpha = oa;
 					ctx.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
-					ctx.strokeText(this.text, size.width * -(ax), (-25) * -(1 - ay));
+					ctx.strokeText(shortened, size.width * -(ax) + spacing / 2, (-25) * -(1 - ay));
 					ctx.globalAlpha = 1;
 					ctx.setTransform(t);
 				}
@@ -735,7 +749,7 @@ document.addEventListener('keydown', e => {
 		if (e.target.tagName === 'INPUT' ||
 			e.target.tagName === 'TEXTAREA' ||
 			e.target.tagName === 'SELECT' ||
-			e.target.isContentEditable) return; 
+			e.target.isContentEditable) return;
 	}
 
 	if (keysDown.has(e.code)) return;
