@@ -770,6 +770,18 @@ document.addEventListener('mousemove', e => {
 document.addEventListener('mousedown', e => md = true);
 document.addEventListener('mouseup', e => md = false);
 
+const help = [
+	'keep in mind some functions are hidden behind context menus! try right clicking stuff!',
+	'',
+	'to load audio or load a previously saved project, find your file explorer and drop the file into the window, or press [Ctrl] + [O].', // TODO
+	'[Ctrl] + [S] : saves the project and downloads it',
+	'[Space] or [K] : toggle playback',
+	'[Left] or [Right] : move the playhead forward or backward in time',
+	'[Ctrl] + [H] : open this help menu!',
+	'[Ctrl] + [I] : insert element into currently selected object (or the root object)',
+	'[Delete] or [Backspace] : deletes the current element or keyframe (whatever you interacted with last)',
+];
+
 const keysDown = new Set();
 
 document.addEventListener('keydown', e => {
@@ -839,6 +851,10 @@ document.addEventListener('keydown', e => {
 
 			document.body.removeChild(link);
 			URL.revokeObjectURL(url);
+		} else if (e.code === 'KeyH') {
+			showNotice(help.join('<br>'), 'sweet!');
+		} else if (e.code === 'KeyI') {
+			chooseElement(currentObject ?? root, true);
 		}
 	}
 });
@@ -1107,7 +1123,7 @@ function hideTextInput() {
 	rightClickedTrack = null;
 }
 
-function chooseElement(parent) {
+function chooseElement(parent, hi) {
 	const opts = [];
 	currentRightClickedObject = parent;
 
@@ -1123,7 +1139,7 @@ function chooseElement(parent) {
 			}
 		});
 	});
-	showContextMenu(opts, `insert element`, true);
+	showContextMenu(opts, `insert element`, !hi);
 }
 
 function scrollToSelected() {
