@@ -1266,7 +1266,7 @@ function drawExplorer(delta) {
 						{
 							text: "Move to bottom",
 							func: () => {
-								for (let i = childN; i < current.target.parent.children.length; i--) {
+								for (let i = childN; i < current.target.parent.children.length - 1; i++) {
 									swap(current.target.parent.children, i, i + 1);
 								}
 								parseExplorer();
