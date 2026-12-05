@@ -13,6 +13,18 @@
 // all comments were wrote during coder's block if thats even a thing (i got adhd soryyyy)
 // except for the type annotations obviously they are so my little vscode can autocomplete easier
 
+const {
+	AudioBufferSource,
+	BufferTarget,
+	CanvasSource,
+	getFirstEncodableAudioCodec,
+	getFirstEncodableVideoCodec,
+	Mp4OutputFormat,
+	Output,
+	OutputFormat,
+	Quality,
+} = Mediabunny; // thank you mediabunny! 
+
 const elements = new Map();
 
 // MAYBE this is more efficient idk i wrote this near the start and now im using it
@@ -402,6 +414,7 @@ const project = {
 	resolution: { w: 1920, h: 1080 },
 	bpm: 60,
 	bpmOffset: 0,
+	fps: 60,
 };
 
 function projectToJSON() {
@@ -420,7 +433,7 @@ async function importJSONProject(json) {
 
 	project.resolution.w = data.resolution.w;
 	project.resolution.h = data.resolution.h;
-	
+
 	project.bpm = data.bpm;
 	project.bpmOffset = data.bpmOffset;
 
@@ -527,13 +540,15 @@ class Instance {
 		return getValue(this.keyframes[n], timePosition, keyframeDefaults[n] ?? 0);
 	}
 
-	draw() {
+	draw(target) {
+		/** @type {CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D} */
+		const context = target ?? ctx;
 		// TODO after making keyframes detect if current time is in range
 		// if not dont render
 
 		// i think ctx.save() SUCKS!!!! because it saves everything
 		// and thats not good memory wise.... and this is all i need
-		const oldTransform = ctx.getTransform();
+		const oldTransform = context.getTransform();
 		const [x, y, r] = (() => {
 			return [
 				this.value(KeyframeType.PositionX),
@@ -545,11 +560,11 @@ class Instance {
 		// root should act like a camera instead of an object
 		// i mean it does has a camera icon
 		if (this.classType === ClassType.Root) {
-			ctx.rotate(r * (Math.PI / 180));
-			ctx.translate(-x, y);
+			context.rotate(r * (Math.PI / 180));
+			context.translate(-x, y);
 		} else {
-			ctx.translate(x, -y);
-			ctx.rotate(r * (Math.PI / 180));
+			context.translate(x, -y);
+			context.rotate(r * (Math.PI / 180));
 		}
 
 		switch (this.classType) { // i still gotta draw myself
@@ -574,16 +589,16 @@ class Instance {
 					})();
 					switch (this.shape) {
 						case ShapeType.Rectangle:
-							ctx.beginPath();
-							ctx.rect(w * -(ax), h * -(1 - ay), w, h);
-							ctx.globalAlpha = a;
-							ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-							ctx.fill();
-							ctx.lineWidth = ot;
-							ctx.globalAlpha = oa;
-							ctx.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
-							ctx.stroke();
-							ctx.globalAlpha = 1;
+							context.beginPath();
+							context.rect(w * -(ax), h * -(1 - ay), w, h);
+							context.globalAlpha = a;
+							context.fillStyle = `rgb(${r}, ${g}, ${b})`;
+							context.fill();
+							context.lineWidth = ot;
+							context.globalAlpha = oa;
+							context.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
+							context.stroke();
+							context.globalAlpha = 1;
 							break;
 					}
 				}
@@ -608,22 +623,22 @@ class Instance {
 						];
 					})();
 					const spacing = this.value(KeyframeType.LetterSpacing);
-					ctx.letterSpacing = `${spacing}px`;
-					ctx.font = `${this.bold ? 'bold ' : ''} 50px "${this.font}"`;
-					const size = ctx.measureText(this.text);
-					const t = ctx.getTransform();
-					ctx.globalAlpha = a;
-					ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-					// ctx.fillText(this.text, w * -(ax), h * -(1 - ay));
-					ctx.scale(w / 100, h / 100);
+					context.letterSpacing = `${spacing}px`;
+					context.font = `${this.bold ? 'bold ' : ''} 50px "${this.font}"`;
+					const size = context.measureText(this.text);
+					const t = context.getTransform();
+					context.globalAlpha = a;
+					context.fillStyle = `rgb(${r}, ${g}, ${b})`;
+					// context.fillText(this.text, w * -(ax), h * -(1 - ay));
+					context.scale(w / 100, h / 100);
 					const shortened = this.text.slice(0, this.value(KeyframeType.TypeOut) * (this.text.length + 1));
-					ctx.fillText(shortened, size.width * -(ax) + spacing / 2, (-25) * -(1 - ay));
-					ctx.lineWidth = ot;
-					ctx.globalAlpha = oa;
-					ctx.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
-					ctx.strokeText(shortened, size.width * -(ax) + spacing / 2, (-25) * -(1 - ay));
-					ctx.globalAlpha = 1;
-					ctx.setTransform(t);
+					context.fillText(shortened, size.width * -(ax) + spacing / 2, (-25) * -(1 - ay));
+					context.lineWidth = ot;
+					context.globalAlpha = oa;
+					context.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
+					context.strokeText(shortened, size.width * -(ax) + spacing / 2, (-25) * -(1 - ay));
+					context.globalAlpha = 1;
+					context.setTransform(t);
 				}
 				break;
 			case ClassType.Root:
@@ -631,10 +646,10 @@ class Instance {
 				const [s] = (() => {
 					return [getValue(this.keyframes[KeyframeType.Scale], timePosition, 1)];
 				})();
-				ctx.scale(s, s);
+				context.scale(s, s);
 
 				if (currentObject === this) {
-					highlightedPosition = ctx.getTransform();
+					highlightedPosition = context.getTransform();
 				}
 
 				break;
@@ -644,9 +659,9 @@ class Instance {
 		// lags less and they should inherit parent position anyway
 		// hope nothing bad and unexpected results from this (foreshadowing?)
 		this.children.forEach(c => {
-			c.draw();
+			c.draw(target);
 		});
-		ctx.setTransform(oldTransform);
+		context.setTransform(oldTransform);
 	}
 
 	delete() {
@@ -1929,6 +1944,79 @@ function drawViewport() {
 	ctx.resetTransform();
 	ctx.fillStyle = "#444";
 	ctx.fillRect(width - 2, 0, 2, height);
+}
+
+const mimeTypes = {
+	'video/3gpp': '3gp',
+	'video/3gpp2': '3g2',
+	'video/h261': 'h261',
+	'video/h263': 'h263',
+	'video/h264': 'h264',
+	'video/iso.segment': 'm4s',
+	'video/jpeg': 'jpgv',
+	'video/mp4': 'mp4',
+	'video/mpeg': 'mpeg',
+	'video/ogg': 'ogv',
+	'video/quicktime': 'mov',
+	'video/webm': 'webm',
+}
+
+// omg video exports!!! the hardest part of this project.....
+// ok post-ashley here i did NOT expect mediabunny to be THIS EASY
+// i took some of the code from https://github.com/Vanilagy/mediabunny/blob/main/examples/procedural-generation/procedural-generation.ts
+async function generateVideo(length, start) {
+	const render = new OffscreenCanvas(project.resolution.w, project.resolution.h);
+	const renderctx = render.getContext('2d');
+
+	const output = new Output({
+		target: new BufferTarget(),
+		format: new Mp4OutputFormat(),
+	});
+
+	const videoCodec = await getFirstEncodableVideoCodec(output.format.getSupportedVideoCodecs(), {
+		width: render.width,
+		height: render.height,
+	});
+	if (!videoCodec) {
+		showNotice("looks like your browser doesn't support video encoding...", 'awwwww');
+	}
+	const source = new CanvasSource(render, {
+		codec: videoCodec,
+		quality: new Quality('medium'),
+	});
+
+	output.addVideoTrack(source, { frameRate: project.fps }); // for now its forced 60 fps
+
+	await output.start();
+
+	let f = 0;
+	for (f; f < Math.floor(length * project.fps); f++) {
+		const t = f / project.fps + start;
+
+		renderctx.resetTransform();
+		renderctx.fillStyle = bg;
+		renderctx.fillRect(0, 0, project.resolution.w, project.resolution.h);
+		renderctx.translate(project.resolution.w / 2, project.resolution.h / 2);
+		timePosition = t;
+		root.draw(renderctx);
+		console.log(f);
+		await source.add(t, 1 / project.fps);
+	}
+
+	source.close();
+	await output.finalize();
+
+	const videoBlob = new Blob([output.target.buffer], { type: output.format.mimeType });
+	const url = URL.createObjectURL(videoBlob);
+	const link = document.createElement('a');
+	link.href = url;
+	link.download = `${"project"}.${mimeTypes[output.format.mimeType]}`; // temporary!! TODO when i add project naming
+
+	document.body.appendChild(link);
+	link.click();
+
+	document.body.removeChild(link);
+	URL.revokeObjectURL(url);
 }
 
 let imx = 0;
