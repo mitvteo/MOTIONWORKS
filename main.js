@@ -776,10 +776,13 @@ const help = [
 	'to load audio or load a previously saved project, find your file explorer and drop the file into the window, or press [Ctrl] + [O].', // TODO
 	'[Ctrl] + [S] : saves the project and downloads it',
 	'[Space] or [K] : toggle playback',
+	'[Delete] or [Backspace] : deletes the current element or keyframe (whatever you interacted with last)',
+	'[Ctrl] + [C] : copy the current element or keyframe',
+	'[Ctrl] + [V] : paste the object stored to clipboard',
+	'(you can paste these into text editors or send them to a friend!)',
 	'[Left] or [Right] : move the playhead forward or backward in time',
 	'[Ctrl] + [H] : open this help menu!',
-	'[Ctrl] + [I] : insert element into currently selected object (or the root object)',
-	'[Delete] or [Backspace] : deletes the current element or keyframe (whatever you interacted with last)',
+	'[Ctrl] + [I] : insert element into currently selected element (or the root object)',
 ];
 
 const keysDown = new Set();
@@ -1040,14 +1043,14 @@ function getMenuPosition(width, height, noMove) {
 }
 
 let textInputFunc = null;
-function showTextInput(func, n, noMove) {
+function showTextInput(func, n, noMove, text) {
 	const ctxmenu = $('text');
 	ctxmenu.classList.add('visible');
 	textInputFunc = func;
 
 	n = n.toUpperCase() ?? "OPTIONS";
 	$('texttitle').innerText = n;
-	$('textinput').value = "";
+	$('textinput').value = text ?? "";
 	$('textinput').focus();
 
 	$('sink').classList.add('visible');
@@ -1221,7 +1224,7 @@ function drawExplorer(delta) {
 									current.target.name = t;
 									updateElementInspector();
 									parseExplorer();
-								}, `Rename ${current.target.name} to...`, true);
+								}, `Rename ${current.target.name} to...`, true, current.target.name);
 							}
 						},
 						{
