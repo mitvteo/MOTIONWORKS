@@ -790,7 +790,7 @@ document.addEventListener('keydown', e => {
 	if (keysDown.has(e.code)) return;
 	keysDown.add(e.code);
 
-	if (e.code == "Space") {
+	if (e.code === "Space" || e.code === 'KeyK') {
 		// simple enough
 		if (playing) {
 			stopAudio();
