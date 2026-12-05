@@ -193,8 +193,13 @@ const ClassType = Object.freeze({
 	Frame: 3,
 	Anchor: 4,
 });
-
 const MapClassType = invertEnum(ClassType);
+
+const NodeType = Object.freeze({
+	Repeat: 0,
+});
+
+const MapNodeType = invertEnum(NodeType);
 
 const IconMap = Object.freeze({
 	0: 'camera',
@@ -202,6 +207,9 @@ const IconMap = Object.freeze({
 	2: 'text',
 	3: 'frame',
 	4: 'anchor',
+});
+
+const NodeIconMap = Object.freeze({
 });
 
 const ShapeType = Object.freeze({
@@ -245,6 +253,12 @@ const KeyframeType = Object.freeze({
 	OutlineB: 18,
 	OutlineAlpha: 19,
 	OutlineThickness: 20,
+
+	// repeat node
+	OffsetX: 21,
+	OffsetY: 22,
+	OffsetRotation: 23,
+	OffsetTime: 24,
 });
 
 const keyframeDefaults = {
@@ -295,6 +309,10 @@ const PropertyTypes = (() => {
 
 	return r;
 })();
+
+const NodePropertyTypes = {
+	[NodeType.Repeat]: [21, 22, 23, 24]
+}
 
 const BlendMode = Object.freeze({
 	None: 0,
@@ -469,6 +487,7 @@ class Instance {
 		this.classType = classType;
 		this.parent = parent ?? (classType === ClassType.Root ? undefined : root);
 		this.children = [];
+		this.nodes = {};
 		this.keyframes = {};
 		PropertyTypes[classType].forEach(p => {
 			this.keyframes[p] = [];
@@ -680,6 +699,47 @@ class Instance {
 	}
 }
 
+class ElementNode {
+	/**
+	 * @param {Instance} parent - the instance the created instance is parented to
+	 */
+	constructor(type, parent) {
+		this.NodeType = type;
+		this.parent = parent;
+		this.keyframes = {};
+		NodePropertyTypes[type].forEach(p => {
+			this.keyframes[p] = [];
+		});
+		this.name = MapNodeType[type];
+		parent.nodes[type] = this;
+	}
+
+	json() {
+		const a = {};
+		a.classType = this.classType;
+		a.name = this.name;
+		a.keyframes = {};
+		for (const [i, v] of Object.entries(this.keyframes)) {
+			if (v.length > 0) {
+				a.keyframes[i] = [];
+				v.forEach(k => {
+					a.keyframes[i].push(k.json());
+				});
+			}
+		}
+		return a;
+	}
+
+	value(n) {
+		return getValue(this.keyframes[n], timePosition, keyframeDefaults[n] ?? 0);
+	}x
+
+	delete() {
+		if (currentObject == this) currentObject = null;
+		this.parent.nodes[NodeType.Repeat] = undefined;
+	}
+}
+
 function jsonToInstance(obj, parent) {
 	if (obj.classType === ClassType.Root) {
 		showNotice("looks like you copied the root object.<br>we currently don't support importing yet... check back later.");
@@ -753,8 +813,8 @@ let parseExplorerIndex = 0;
 /**
  * @param {Instance} inst
  */
-function addExplorerLabel(inst, level) {
-	explorer[parseExplorerIndex++] = new ExplorerLabel(inst.name, level, inst, IconMap[inst.classType]);
+function addExplorerLabel(inst, level, special) {
+	explorer[parseExplorerIndex++] = new ExplorerLabel(inst.name, level, inst, ((inst instanceof ElementNode) ? NodeIconMap[inst.nodeType] : IconMap[inst.classType]) ?? 'element', special);
 }
 
 /**
@@ -762,6 +822,9 @@ function addExplorerLabel(inst, level) {
  */
 function parseExplorerChildren(inst, level) {
 	addExplorerLabel(inst, level);
+	for (const [i, c] of Object.entries(inst.nodes)) {
+		addExplorerLabel(c, level + 1, true);
+	}
 	inst.children.forEach(c => {
 		parseExplorerChildren(c, level + 1);
 	});
@@ -872,7 +935,9 @@ document.addEventListener('keydown', e => {
 		} else if (e.code === 'KeyH') {
 			showNotice(help.join('<br>'), 'sweet!');
 		} else if (e.code === 'KeyI') {
-			chooseElement(currentObject ?? root, true);
+			if (currentObject instanceof Instance) {
+				chooseElement(currentObject ?? root, true);
+			}
 		}
 	}
 });
@@ -1225,7 +1290,7 @@ function drawExplorer(delta) {
 				cursor = "pointer"
 				if (erc) {
 					currentRightClickedObject = current.target;
-					const childN = getChildN(current.target);
+					const childN = (current.target instanceof ElementNode) ? 0 : getChildN(current.target);
 					showContextMenu([
 						{
 							text: `Insert element into "${current.target.name}"`,
@@ -1253,7 +1318,7 @@ function drawExplorer(delta) {
 						{
 							text: "priority",
 							title: true,
-							hidden: !current.target.parent || current.target.parent.children.length === 1
+							hidden: (current.target instanceof ElementNode) || !current.target.parent || current.target.parent.children.length === 1
 						},
 						{
 							text: "Move up",
@@ -1261,7 +1326,7 @@ function drawExplorer(delta) {
 								swap(current.target.parent.children, childN, childN - 1);
 								parseExplorer();
 							},
-							hidden: childN === 0
+							hidden: (current.target instanceof ElementNode) || childN === 0
 						},
 						{
 							text: "Move to top",
@@ -1271,7 +1336,7 @@ function drawExplorer(delta) {
 								}
 								parseExplorer();
 							},
-							hidden: childN === 0
+							hidden: (current.target instanceof ElementNode) || childN === 0
 						},
 						{
 							text: "Move down",
@@ -1279,7 +1344,7 @@ function drawExplorer(delta) {
 								swap(current.target.parent.children, childN, childN + 1);
 								parseExplorer();
 							},
-							hidden: !current.target.parent || current.target.parent.children.length - 1 === childN
+							hidden: (current.target instanceof ElementNode) || !current.target.parent || current.target.parent.children.length - 1 === childN
 						},
 						{
 							text: "Move to bottom",
@@ -1289,7 +1354,7 @@ function drawExplorer(delta) {
 								}
 								parseExplorer();
 							},
-							hidden: !current.target.parent || current.target.parent.children.length - 1 === childN
+							hidden: (current.target instanceof ElementNode) || !current.target.parent || current.target.parent.children.length - 1 === childN
 						},
 						{
 							text: "explorer",
@@ -2208,5 +2273,7 @@ function draw() {
 
 	requestAnimationFrame(draw);
 }
+
+showNotice('hi!<br>we are currently in beta, and theres many bugs, but feel free to try it out!', 'sweet!');
 
 draw();
