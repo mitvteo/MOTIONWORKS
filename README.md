@@ -4,9 +4,10 @@
 ---
 <br>
 
+we are currently in beta, so expect MANY bugs...
+
 Visit the page [here](https://mitvteo.github.io/MOTIONWORKS/) to try it out!<br>
 <sub>the app doesn't work yet for mobile users... sorry! ;-;</sub>
-<!-- this don work but wait until i actually release it -->
 
 <br>
 
@@ -46,6 +47,7 @@ Within the **Shape** you created, there are many properties you can change in th
 > - If a keyframe is selected, it will be highlighted, and any clicks will create a new keyframe with the same start, end, length, and easing type.
 > - When clicking to create a new keyframe, drag your mouse horizontally to change how long the keyframe created is.
 > - Drag the body of an existing keyframe to move it back and forth in time, and drag the end of an existing keyframe to change its length.
+> - **HEADS UP!** All objects inserted will be shown at all times, so make sure to add a keyframe at the start to set the object's alpha to 0.
 
 You can press Space to play and pause your animation.
 
