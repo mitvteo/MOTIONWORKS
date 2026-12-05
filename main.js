@@ -425,7 +425,7 @@ async function importJSONProject(json) {
 	project.bpmOffset = data.bpmOffset;
 
 	project.audioRaw = Uint8Array.fromBase64(data.audio).buffer;
-	const audioBuffer = await audio.decodeAudioData(project.audioRaw);
+	const audioBuffer = await audio.decodeAudioData(project.audioRaw.slice());
 	project.audio = audioBuffer;
 
 	for (let i = project.instances.length - 1; i >= 0; i--) {
