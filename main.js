@@ -259,6 +259,7 @@ const KeyframeType = Object.freeze({
 	OffsetY: 22,
 	OffsetRotation: 23,
 	OffsetTime: 24,
+	RepeatAmount: 25,
 });
 
 const keyframeDefaults = {
@@ -271,6 +272,7 @@ const keyframeDefaults = {
 	[KeyframeType.AnchorX]: 0.5,
 	[KeyframeType.AnchorY]: 0.5,
 	[KeyframeType.TypeOut]: 1,
+	[KeyframeType.RepeatAmount]: 1,
 }
 
 const MapKeyframeType = invertEnum(KeyframeType);
@@ -311,7 +313,7 @@ const PropertyTypes = (() => {
 })();
 
 const NodePropertyTypes = {
-	[NodeType.Repeat]: [21, 22, 23, 24]
+	[NodeType.Repeat]: [21, 22, 23, 24, 25]
 }
 
 const BlendMode = Object.freeze({
@@ -473,9 +475,11 @@ async function importJSONProject(json) {
 	project.bpm = data.bpm;
 	project.bpmOffset = data.bpmOffset;
 
-	project.audioRaw = Uint8Array.fromBase64(data.audio).buffer;
-	const audioBuffer = await audio.decodeAudioData(project.audioRaw.slice());
-	project.audio = audioBuffer;
+	if (data.audio) {
+		project.audioRaw = Uint8Array.fromBase64(data.audio).buffer;
+		const audioBuffer = await audio.decodeAudioData(project.audioRaw.slice());
+		project.audio = audioBuffer;
+	}
 
 	for (let i = project.instances.length - 1; i >= 0; i--) {
 		if (project.instances[i] !== root) {
@@ -570,135 +574,152 @@ class Instance {
 				});
 			}
 		}
+		a.nodes = {};
+		for (const [i, v] of Object.entries(this.nodes)) {
+			a.nodes[i] = v.json();
+		}
 		return a;
 	}
 
-	value(n) {
-		return getValue(this.keyframes[n], timePosition, keyframeDefaults[n] ?? 0);
+	value(n, t) {
+		return getValue(this.keyframes[n], timePosition - (t ?? 0), keyframeDefaults[n] ?? 0);
 	}
 
-	draw(target) {
+	draw(target, to) {
 		/** @type {CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D} */
 		const context = target ?? ctx;
+		const timeOffset = to ?? 0;
 		// TODO after making keyframes detect if current time is in range
 		// if not dont render
 
 		// i think ctx.save() SUCKS!!!! because it saves everything
 		// and thats not good memory wise.... and this is all i need
 		const oldTransform = context.getTransform();
-		const [x, y, r] = (() => {
-			return [
-				this.value(KeyframeType.PositionX),
-				this.value(KeyframeType.PositionY),
-				this.value(KeyframeType.Rotation)
-			];
-		})();
 
-		// root should act like a camera instead of an object
-		// i mean it does has a camera icon
-		if (this.classType === ClassType.Root) {
-			context.rotate(r * (Math.PI / 180));
-			context.translate(-x, y);
-		} else {
-			context.translate(x, -y);
-			context.rotate(r * (Math.PI / 180));
-		}
+		for (let i = 0; i < ((this.nodes[NodeType.Repeat]) ? this.nodes[NodeType.Repeat].value(KeyframeType.RepeatAmount, timeOffset) : 1); i++) {
+			let t = timeOffset;
+			if (this.nodes[NodeType.Repeat]) t += this.nodes[NodeType.Repeat].value(KeyframeType.OffsetTime, timeOffset) * i;
 
-		switch (this.classType) { // i still gotta draw myself
-			case ClassType.Shape:
-				{
-					const [w, h, r, g, b, a, ax, ay, or, og, ob, oa, ot] = (() => {
-						return [
-							this.value(KeyframeType.Width),
-							this.value(KeyframeType.Height),
-							this.value(KeyframeType.ColorR),
-							this.value(KeyframeType.ColorG),
-							this.value(KeyframeType.ColorB),
-							this.value(KeyframeType.Alpha),
-							this.value(KeyframeType.AnchorX),
-							this.value(KeyframeType.AnchorY),
-							this.value(KeyframeType.OutlineR),
-							this.value(KeyframeType.OutlineG),
-							this.value(KeyframeType.OutlineB),
-							this.value(KeyframeType.OutlineAlpha),
-							this.value(KeyframeType.OutlineThickness)
-						];
-					})();
-					switch (this.shape) {
-						case ShapeType.Rectangle:
-							context.beginPath();
-							context.rect(w * -(ax), h * -(1 - ay), w, h);
-							context.globalAlpha = a;
-							context.fillStyle = `rgb(${r}, ${g}, ${b})`;
-							context.fill();
-							context.lineWidth = ot;
-							context.globalAlpha = oa;
-							context.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
-							context.stroke();
-							context.globalAlpha = 1;
-							break;
+			const [x, y, r] = (() => {
+				const a = [
+					this.value(KeyframeType.PositionX, t),
+					this.value(KeyframeType.PositionY, t),
+					this.value(KeyframeType.Rotation, t)
+				];
+				if (this.nodes[0]) {
+					a[0] += this.nodes[NodeType.Repeat].value(KeyframeType.OffsetX, timeOffset) * i;
+					a[1] += this.nodes[NodeType.Repeat].value(KeyframeType.OffsetY, timeOffset) * i;
+					a[2] += this.nodes[NodeType.Repeat].value(KeyframeType.OffsetRotation, timeOffset) * i;
+				}
+				return a;
+			})();
+
+			// root should act like a camera instead of an object
+			// i mean it does has a camera icon
+			if (this.classType === ClassType.Root) {
+				context.rotate(r * (Math.PI / 180));
+				context.translate(-x, y);
+			} else {
+				context.translate(x, -y);
+				context.rotate(r * (Math.PI / 180));
+			}
+
+			switch (this.classType) { // i still gotta draw myself
+				case ClassType.Shape:
+					{
+						const [w, h, r, g, b, a, ax, ay, or, og, ob, oa, ot] = (() => {
+							return [
+								this.value(KeyframeType.Width, t),
+								this.value(KeyframeType.Height, t),
+								this.value(KeyframeType.ColorR, t),
+								this.value(KeyframeType.ColorG, t),
+								this.value(KeyframeType.ColorB, t),
+								this.value(KeyframeType.Alpha, t),
+								this.value(KeyframeType.AnchorX, t),
+								this.value(KeyframeType.AnchorY, t),
+								this.value(KeyframeType.OutlineR, t),
+								this.value(KeyframeType.OutlineG, t),
+								this.value(KeyframeType.OutlineB, t),
+								this.value(KeyframeType.OutlineAlpha, t),
+								this.value(KeyframeType.OutlineThickness, t)
+							];
+						})();
+						switch (this.shape) {
+							case ShapeType.Rectangle:
+								context.beginPath();
+								context.rect(w * -(ax), h * -(1 - ay), w, h);
+								context.globalAlpha = a;
+								context.fillStyle = `rgb(${r}, ${g}, ${b})`;
+								context.fill();
+								context.lineWidth = ot;
+								context.globalAlpha = oa;
+								context.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
+								context.stroke();
+								context.globalAlpha = 1;
+								break;
+						}
 					}
-				}
-				break;
-			case ClassType.Text:
-				{
-					const [w, h, r, g, b, a, ax, ay, or, og, ob, oa, ot] = (() => {
-						return [
-							this.value(KeyframeType.Width),
-							this.value(KeyframeType.Height),
-							this.value(KeyframeType.ColorR),
-							this.value(KeyframeType.ColorG),
-							this.value(KeyframeType.ColorB),
-							this.value(KeyframeType.Alpha),
-							this.value(KeyframeType.AnchorX),
-							this.value(KeyframeType.AnchorY),
-							this.value(KeyframeType.OutlineR),
-							this.value(KeyframeType.OutlineG),
-							this.value(KeyframeType.OutlineB),
-							this.value(KeyframeType.OutlineAlpha),
-							this.value(KeyframeType.OutlineThickness)
-						];
+					break;
+				case ClassType.Text:
+					{
+						const [w, h, r, g, b, a, ax, ay, or, og, ob, oa, ot] = (() => {
+							return [
+								this.value(KeyframeType.Width, t),
+								this.value(KeyframeType.Height, t),
+								this.value(KeyframeType.ColorR, t),
+								this.value(KeyframeType.ColorG, t),
+								this.value(KeyframeType.ColorB, t),
+								this.value(KeyframeType.Alpha, t),
+								this.value(KeyframeType.AnchorX, t),
+								this.value(KeyframeType.AnchorY, t),
+								this.value(KeyframeType.OutlineR, t),
+								this.value(KeyframeType.OutlineG, t),
+								this.value(KeyframeType.OutlineB, t),
+								this.value(KeyframeType.OutlineAlpha, t),
+								this.value(KeyframeType.OutlineThickness, t)
+							];
+						})();
+						const spacing = this.value(KeyframeType.LetterSpacing, t);
+						context.letterSpacing = `${spacing}px`;
+						context.font = `${this.bold ? 'bold ' : ''} 50px "${this.font}"`;
+						const size = context.measureText(this.text);
+						const t = context.getTransform();
+						context.globalAlpha = a;
+						context.fillStyle = `rgb(${r}, ${g}, ${b})`;
+						// context.fillText(this.text, w * -(ax), h * -(1 - ay));
+						context.scale(w / 100, h / 100);
+						const shortened = this.text.slice(0, this.value(KeyframeType.TypeOut, t) * (this.text.length + 1));
+						context.fillText(shortened, size.width * -(ax) + spacing / 2, (-25) * -(1 - ay));
+						context.lineWidth = ot;
+						context.globalAlpha = oa;
+						context.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
+						context.strokeText(shortened, size.width * -(ax) + spacing / 2, (-25) * -(1 - ay));
+						context.globalAlpha = 1;
+						context.setTransform(t);
+					}
+					break;
+				case ClassType.Root:
+				case ClassType.Anchor:
+					const [s] = (() => {
+						return [getValue(this.keyframes[KeyframeType.Scale], timePosition, 1)];
 					})();
-					const spacing = this.value(KeyframeType.LetterSpacing);
-					context.letterSpacing = `${spacing}px`;
-					context.font = `${this.bold ? 'bold ' : ''} 50px "${this.font}"`;
-					const size = context.measureText(this.text);
-					const t = context.getTransform();
-					context.globalAlpha = a;
-					context.fillStyle = `rgb(${r}, ${g}, ${b})`;
-					// context.fillText(this.text, w * -(ax), h * -(1 - ay));
-					context.scale(w / 100, h / 100);
-					const shortened = this.text.slice(0, this.value(KeyframeType.TypeOut) * (this.text.length + 1));
-					context.fillText(shortened, size.width * -(ax) + spacing / 2, (-25) * -(1 - ay));
-					context.lineWidth = ot;
-					context.globalAlpha = oa;
-					context.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
-					context.strokeText(shortened, size.width * -(ax) + spacing / 2, (-25) * -(1 - ay));
-					context.globalAlpha = 1;
-					context.setTransform(t);
-				}
-				break;
-			case ClassType.Root:
-			case ClassType.Anchor:
-				const [s] = (() => {
-					return [getValue(this.keyframes[KeyframeType.Scale], timePosition, 1)];
-				})();
-				context.scale(s, s);
+					context.scale(s, s);
 
-				if (currentObject === this) {
-					highlightedPosition = context.getTransform();
-				}
+					if (currentObject === this) {
+						highlightedPosition = context.getTransform();
+					}
 
-				break;
+					break;
+			}
+
+			// while we are in this transform lets just draw every child so it 
+			// lags less and they should inherit parent position anyway
+			// hope nothing bad and unexpected results from this (foreshadowing?)
+			this.children.forEach(c => {
+				c.draw(target);
+			});
+			context.setTransform(oldTransform);
 		}
-
-		// while we are in this transform lets just draw every child so it 
-		// lags less and they should inherit parent position anyway
-		// hope nothing bad and unexpected results from this (foreshadowing?)
-		this.children.forEach(c => {
-			c.draw(target);
-		});
-		context.setTransform(oldTransform);
 	}
 
 	delete() {
@@ -722,7 +743,7 @@ class ElementNode {
 	 * @param {Instance} parent - the instance the created instance is parented to
 	 */
 	constructor(type, parent) {
-		this.NodeType = type;
+		this.nodeType = type;
 		this.parent = parent;
 		this.keyframes = {};
 		NodePropertyTypes[type].forEach(p => {
@@ -734,7 +755,7 @@ class ElementNode {
 
 	json() {
 		const a = {};
-		a.classType = this.classType;
+		a.nodeType = this.nodeType;
 		a.name = this.name;
 		a.keyframes = {};
 		for (const [i, v] of Object.entries(this.keyframes)) {
@@ -748,14 +769,25 @@ class ElementNode {
 		return a;
 	}
 
-	value(n) {
-		return getValue(this.keyframes[n], timePosition, keyframeDefaults[n] ?? 0);
-	}x
+	value(n, t) {
+		return getValue(this.keyframes[n], timePosition - (t ?? 0), keyframeDefaults[n] ?? 0);
+	}
 
 	delete() {
 		if (currentObject == this) currentObject = null;
-		this.parent.nodes[NodeType.Repeat] = undefined;
+		delete this.parent.nodes[NodeType.Repeat];
 	}
+}
+function jsonToNode(obj, parent) {
+	const a = new ElementNode(obj.nodeType, parent);
+	a.name = obj.name;
+	for (const [i, v] of Object.entries(obj.keyframes)) {
+		v.forEach(k => {
+			k.track = i;
+			jsonToKeyframe(k, a);
+		});
+	}
+	return a;
 }
 
 function jsonToInstance(obj, parent) {
@@ -776,6 +808,9 @@ function jsonToInstance(obj, parent) {
 			k.track = i;
 			jsonToKeyframe(k, a);
 		});
+	}
+	for (const [i, v] of Object.entries(obj.nodes)) {
+		a.nodes[i] = jsonToNode(v, a);
 	}
 	obj.children.forEach(v => {
 		jsonToInstance(v, a);
@@ -805,9 +840,8 @@ function resize(canvas) {
 }
 
 class ExplorerLabel {
-	constructor(label, level, target, icon) {
+	constructor(level, target, icon) {
 		this.icon = icon;
-		this.label = label;
 		this.level = level;
 		this.target = target;
 	}
@@ -832,7 +866,7 @@ let parseExplorerIndex = 0;
  * @param {Instance} inst
  */
 function addExplorerLabel(inst, level, special) {
-	explorer[parseExplorerIndex++] = new ExplorerLabel(inst.name, level, inst, ((inst instanceof ElementNode) ? NodeIconMap[inst.nodeType] : IconMap[inst.classType]) ?? 'element', special);
+	explorer[parseExplorerIndex++] = new ExplorerLabel(level, inst, ((inst instanceof ElementNode) ? NodeIconMap[inst.nodeType] : IconMap[inst.classType]) ?? 'element', special);
 }
 
 /**
@@ -1248,6 +1282,25 @@ function chooseElement(parent, hi) {
 	showContextMenu(opts, `insert element`, !hi);
 }
 
+function chooseNode(parent, hi) {
+	const opts = [];
+	currentRightClickedObject = parent;
+
+	['Repeat'].forEach(v => {
+		opts.push({
+			text: `Insert ${v}`,
+			func: () => {
+				currentObject = new ElementNode(NodeType[v], parent);
+				lastWindow = 'explorer';
+				parseExplorer();
+				updateElementInspector();
+			},
+			hidden: parent.nodes[NodeType[v]]
+		});
+	});
+	showContextMenu(opts, `insert node`, !hi);
+}
+
 function scrollToSelected() {
 	for (let i = 0; i < explorer.length; i++) {
 		if (explorer[i].target === currentObject) {
@@ -1318,9 +1371,10 @@ function drawExplorer(delta) {
 						{
 							text: `Insert element into "${current.target.name}"`,
 							func: () => chooseElement(current.target),
+							hidden: (current.target instanceof ElementNode)
 						},
 						{
-							text: "Rename element",
+							text: (current.target instanceof ElementNode) ? "Rename node" : "Rename element",
 							func: () => {
 								currentRightClickedObject = current.target;
 								showTextInput(t => {
@@ -1331,12 +1385,17 @@ function drawExplorer(delta) {
 							}
 						},
 						{
-							text: "Delete element <p class='hover'>[Delete]</p>",
+							text: (current.target instanceof ElementNode) ? "Delete node <p class='hover'>[Delete]</p>" : "Delete element <p class='hover'>[Delete]</p>",
 							func: () => {
 								current.target.delete();
 								parseExplorer();
 							},
 							hidden: current.target.classType === ClassType.Root
+						},
+						{
+							text: `Add node to "${current.target.name}"`,
+							func: () => chooseNode(current.target),
+							hidden: (current.target instanceof ElementNode)
 						},
 						{
 							text: "priority",
@@ -1430,9 +1489,9 @@ function drawExplorer(delta) {
 			ectx.fillRect(w2 * width, y, (w3 - w2) * width, 24);
 			ectx.fillStyle = "#70f8";
 			ectx.fillRect(0, y, w3 * width, 24);
-			ectx.fillStyle = "#fff";
+			ectx.fillStyle = (current.target instanceof ElementNode) ? "#ffa" : "#fff";
 			ectx.drawImage(icons[current.icon + String((explorerRandom[s] + Math.floor(now / 500)) % 3 + 1)], 6 + offset * 18, y, 24, 24);
-			ectx.fillText(current.label, 6 + offset * 18 + 28, y + 12);
+			ectx.fillText(current.target.name, 6 + offset * 18 + 28, y + 12);
 		}
 	}
 	if (erc) {
@@ -1580,6 +1639,7 @@ function updateKeyframeInspector() {
 function updateElementInspector() {
 	$('eltext').value = currentObject.text;
 	$('elfont').value = currentObject.font;
+	$('elname').value = currentObject.name;
 }
 
 let kfTargetScroll = 0;
@@ -1683,7 +1743,8 @@ function drawKeyframes(delta) {
 		kctx.globalAlpha = 1;
 		kctx.strokeRect(metroStart + offset, scaleMult * 0.2, scaleMult * 0.6, scaleMult * 0.6);
 	}
-	const tracks = currentObject ? PropertyTypes[currentObject.classType] : null;
+	const tracks = currentObject ? ((currentObject instanceof ElementNode) ? NodePropertyTypes[currentObject.nodeType] : PropertyTypes[currentObject.classType]) : null;
+	window.tracks = tracks;
 	const mouseAt = (kx + ((mx - keyframeTitleWidth) / waveformWidth) * ks);
 	let hoveredTrack = tracks && km && Math.floor((kmy - 20 + kfScroll) / 32 + 1);
 	if (hoveredTrack && hoveredTrack > tracks.length) {
@@ -2180,6 +2241,10 @@ $('elfont').addEventListener('input', e => {
 
 $('elbold').addEventListener('change', e => {
 	if (currentObject.bold !== undefined) currentObject.bold = $('elbold').checked;
+});
+
+$('elname').addEventListener('input', e => {
+	if (currentObject) currentObject.name = $('elname').value;
 });
 
 ['kflength', 'kfstart', 'kfend'].forEach(n => {
