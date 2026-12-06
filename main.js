@@ -918,10 +918,12 @@ document.addEventListener('keydown', e => {
 		if (e.code === 'KeyC') {
 			if (lastWindow === 'explorer') {
 				if (currentObject) {
+					e.preventDefault();
 					copy(JSON.stringify(currentObject.json()), 'element');
 				}
 			}
 		} else if (e.code === 'KeyS') {
+			e.preventDefault();
 			const url = URL.createObjectURL(new Blob([projectToJSON()], { type: 'application/json' }));
 			const link = document.createElement('a');
 			link.href = url;
@@ -933,8 +935,10 @@ document.addEventListener('keydown', e => {
 			document.body.removeChild(link);
 			URL.revokeObjectURL(url);
 		} else if (e.code === 'KeyH') {
+			e.preventDefault();
 			showNotice(help.join('<br>'), 'sweet!');
 		} else if (e.code === 'KeyI') {
+			e.preventDefault();
 			if (currentObject instanceof Instance) {
 				chooseElement(currentObject ?? root, true);
 			}
@@ -1064,6 +1068,7 @@ eCanvas.addEventListener('contextmenu', e => {
 
 eCanvas.addEventListener('wheel', e => {
 	explorerTargetScroll += e.deltaY * 0.03;
+	e.preventDefault();
 });
 
 // root! its like the 
@@ -1491,6 +1496,7 @@ kCanvas.addEventListener('wheel', e => {
 			tkx += e.deltaY * (e.altKey ? 0.01 : 0.002) * ks * 0.4;
 		}
 	}
+	e.preventDefault();
 });
 
 let tkx = 0;
