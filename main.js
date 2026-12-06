@@ -477,7 +477,7 @@ function projectToJSON() {
 async function importJSONProject(json) {
 	const data = JSON.parse(json);
 
-	project.name = data.name;
+	project.name = data.name ?? "new project";
 	$('name').value = project.name;
 	document.title = `${project.name} - MOTIONWORKS`;
 
@@ -495,12 +495,13 @@ async function importJSONProject(json) {
 
 	for (let i = project.instances.length - 1; i >= 0; i--) {
 		if (project.instances[i] !== root) {
-			project.instances.splice(i, 1);
+			project.instances[i].delete();
 		}
 	}
 
 	root.name = data.root.name;
 	for (const [i, v] of Object.entries(data.root.keyframes)) {
+		root.keyframes[i].length = 0;
 		v.forEach(k => {
 			k.track = i;
 			jsonToKeyframe(k, root);
