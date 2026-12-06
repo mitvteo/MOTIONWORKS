@@ -166,7 +166,9 @@ const easing = {};
 }
 
 function ease(a, n) {
-	return easing[a](Math.min(Math.max(n, 0), 1));
+	if (n >= 1) return 1;
+	if (n <= 0) return 0;
+	return easing[a](n);
 }
 
 // enums cause they lowkey cool
@@ -598,7 +600,7 @@ class Instance {
 
 		for (let i = 0; i < ((this.nodes[NodeType.Repeat]) ? this.nodes[NodeType.Repeat].value(KeyframeType.RepeatAmount, timeOffset) : 1); i++) {
 			let t = timeOffset;
-			if (this.nodes[NodeType.Repeat]) t += this.nodes[NodeType.Repeat].value(KeyframeType.OffsetTime, timeOffset) * i;
+			if (this.nodes[NodeType.Repeat]) t += this.nodes[NodeType.Repeat].value(KeyframeType.OffsetTime, timeOffset) * i * (60 / project.bpm);
 
 			const [x, y, r] = (() => {
 				const a = [
