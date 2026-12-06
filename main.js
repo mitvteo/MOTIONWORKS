@@ -726,7 +726,7 @@ class Instance {
 			// lags less and they should inherit parent position anyway
 			// hope nothing bad and unexpected results from this (foreshadowing?)
 			this.children.forEach(c => {
-				c.draw(target);
+				c.draw(target, t);
 			});
 			context.setTransform(oldTransform);
 		}
