@@ -163,6 +163,14 @@ const easing = {};
 
 	// ease none
 	easing[37] = x => x < 0.5 ? 0 : 1
+
+	// ease random!
+	const r = [];
+	for (let i = 0; i < 5000; i++) {
+		r.push(Math.random());
+	}
+
+	easing[38] = x => r[Math.floor(x * 5000)];
 }
 
 function ease(a, n) {
@@ -184,7 +192,7 @@ const EasingType = Object.freeze({
 	CircIn: 25, CircOut: 26, CircInOut: 27, CircOutIn: 28,
 	ElasticIn: 29, ElasticOut: 30, ElasticInOut: 31, ElasticOutIn: 32,
 	BackIn: 33, BackOut: 34, BackInOut: 35, BackOutIn: 36,
-	None: 37,
+	None: 37, Random: 38
 });
 const MapEasingType = invertEnum(EasingType);
 
@@ -2325,10 +2333,10 @@ function updateInspector() {
 				im = false;
 				if (imx < sizeMult) {
 					currentKeyframe.easing--;
-					currentKeyframe.easing = (currentKeyframe.easing + 38) % 38;
+					currentKeyframe.easing = (currentKeyframe.easing + 39) % 39;
 				} else if (imx > width - sizeMult) {
 					currentKeyframe.easing++;
-					currentKeyframe.easing = (currentKeyframe.easing + 38) % 38;
+					currentKeyframe.easing = (currentKeyframe.easing + 39) % 39;
 				} else {
 
 				}
