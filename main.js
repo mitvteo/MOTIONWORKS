@@ -422,6 +422,11 @@ function getValue(track, time, fallback) {
 	return last;
 }
 
+const presetNames = [
+	'my new animation', 'really good animation', 'cool animation', 'amazing 2d animation', 'motion graphics is my passion',
+	'name', 'naming stuff is hard okay', 'insert name here', 'hii', 'animation', 'i love animating'
+];
+
 // ignore how is messy and im not bothered to organize it
 // theres better stuff to do like actually working on features
 // and writing comments
@@ -433,7 +438,17 @@ const project = {
 	bpm: 60,
 	bpmOffset: 0,
 	fps: 60,
+	name: Math.random() > 0.95 ? presetNames[Math.floor(Math.random() * presetNames.length)] : 'new project'
 };
+
+$('name').value = project.name;
+document.title = `${project.name} - MOTIONWORKS`;
+
+$('name').addEventListener('input', e => {
+	$('name').value = $('name').value.replace(/[<>:"/\\|?*\x00-\x1F]/g, "").slice(0, 100);
+	project.name = $('name').value.length === 0 ? 'new project' : $('name').value.trim();
+	document.title = `${project.name} - MOTIONWORKS`;
+});
 
 function projectToJSON() {
 	const a = {
@@ -441,13 +456,16 @@ function projectToJSON() {
 		bpm: project.bpm,
 		bpmOffset: project.bpmOffset,
 		audio: new Uint8Array(project.audioRaw).toBase64(),
-		root: root.json()
+		root: root.json(),
+		name: project.name
 	}
 	return JSON.stringify(a);
 }
 
 async function importJSONProject(json) {
 	const data = JSON.parse(json);
+
+	project.name = data.name;
 
 	project.resolution.w = data.resolution.w;
 	project.resolution.h = data.resolution.h;
@@ -927,7 +945,7 @@ document.addEventListener('keydown', e => {
 			const url = URL.createObjectURL(new Blob([projectToJSON()], { type: 'application/json' }));
 			const link = document.createElement('a');
 			link.href = url;
-			link.download = `${"project"}.motionworks`; // temporary!! TODO when i add project naming
+			link.download = `${project.name}.motionworks`; // temporary!! TODO when i add project naming
 
 			document.body.appendChild(link);
 			link.click();
@@ -2081,7 +2099,7 @@ async function generateVideo(length, start) {
 	const url = URL.createObjectURL(videoBlob);
 	const link = document.createElement('a');
 	link.href = url;
-	link.download = `${"project"}.${mimeTypes[output.format.mimeType]}`; // temporary!! TODO when i add project naming
+	link.download = `${project.name}.${mimeTypes[output.format.mimeType]}`; // temporary!! TODO when i add project naming
 
 	document.body.appendChild(link);
 	link.click();
@@ -2283,3 +2301,7 @@ function draw() {
 showNotice('hi!<br>we are currently in beta, and theres many bugs, but feel free to try it out!', 'sweet!');
 
 draw();
+
+// end of program.
+[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
