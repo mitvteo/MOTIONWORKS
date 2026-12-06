@@ -478,6 +478,8 @@ async function importJSONProject(json) {
 	const data = JSON.parse(json);
 
 	project.name = data.name;
+	$('name').value = project.name;
+	document.title = `${project.name} - MOTIONWORKS`;
 
 	project.resolution.w = data.resolution.w;
 	project.resolution.h = data.resolution.h;
