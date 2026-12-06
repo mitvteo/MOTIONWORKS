@@ -72,8 +72,16 @@ Once you have one, drop the audio file into the window or upload it after pressi
 
 If you want more shortcut help, press Ctrl+H.
 
-Once you are done with your amazing creation, you can use Ctrl+S to save.<br>
+Once you are done (for now) with your amazing creation, you can use Ctrl+S to save.<br>
 To load one of your saved projects, drop the .motionworks file into the window or upload it after pressing Ctrl+O.
+
+If you're fully done with your animation, why not show it off to friends?<br>
+Rather than using a screen recorder, go to **File** at the top, and select **Render to video...**. <br>
+- If your animation doesn't start until a certain time, set that as the start time.
+- Make sure to set your end time too.
+> **HEADS UP!** Make sure the end time is really at the end. You can check it by looking at the preview below it. <br>
+> Ending the video late is better than ending it early, since you might have cut off a portion of your animation. Not too late either, as that will take more time to render and more disk space.<br>
+> If your animation features an end screen, make sure to leave a bit of time for that too! Some media players cut to a black screen right after the video ends.
 
 ## .motionworks file format
 When you save your projects, they are downloaded as .motionworks files.<br>

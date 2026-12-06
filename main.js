@@ -693,7 +693,7 @@ class Instance {
 						context.letterSpacing = `${spacing}px`;
 						context.font = `${this.bold ? 'bold ' : ''} 50px "${this.font}"`;
 						const size = context.measureText(this.text);
-						const t = context.getTransform();
+						const tr = context.getTransform();
 						context.globalAlpha = a;
 						context.fillStyle = `rgb(${r}, ${g}, ${b})`;
 						// context.fillText(this.text, w * -(ax), h * -(1 - ay));
@@ -705,7 +705,7 @@ class Instance {
 						context.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
 						context.strokeText(shortened, size.width * -(ax) + spacing / 2, (-25) * -(1 - ay));
 						context.globalAlpha = 1;
-						context.setTransform(t);
+						context.setTransform(tr);
 					}
 					break;
 				case ClassType.Root:
@@ -819,8 +819,10 @@ function jsonToInstance(obj, parent) {
 			jsonToKeyframe(k, a);
 		});
 	}
-	for (const [i, v] of Object.entries(obj.nodes)) {
-		a.nodes[i] = jsonToNode(v, a);
+	if (obj.nodes) {
+		for (const [i, v] of Object.entries(obj.nodes)) {
+			a.nodes[i] = jsonToNode(v, a);
+		}
 	}
 	obj.children.forEach(v => {
 		jsonToInstance(v, a);
@@ -989,7 +991,7 @@ document.addEventListener('keydown', e => {
 			const url = URL.createObjectURL(new Blob([projectToJSON()], { type: 'application/json' }));
 			const link = document.createElement('a');
 			link.href = url;
-			link.download = `${project.name}.motionworks`; // temporary!! TODO when i add project naming
+			link.download = `${project.name}.motionworks`;
 
 			document.body.appendChild(link);
 			link.click();
@@ -1246,6 +1248,11 @@ function showContextMenu(opt, n, noMove) {
 $('closenotice').addEventListener('click', e => {
 	$('dim').classList.remove('visible');
 	$('notice').classList.remove('visible');
+});
+
+$('cancelexport').addEventListener('click', e => {
+	$('dim').classList.remove('visible');
+	$('export').classList.remove('visible');
 });
 
 function showNotice(text, button) {
@@ -1763,7 +1770,7 @@ function drawKeyframes(delta) {
 	if (kdragtarget) {
 		if (kdragunsure && Math.hypot(kmx - kdragmsx, kmy - kdragmsy) > window.innerWidth / 2000) kdragunsure = false;
 		if (!kdragunsure) {
-			updateKeyframeInspector();
+			if (currentKeyframe === kdragtarget) updateKeyframeInspector();
 			if (kdragging === 'time') {
 				kdragtarget.time = Math.round((mouseAt - kdragoffset - project.bpmOffset) / bms) * bms + project.bpmOffset;
 			} else if (kdragging === 'length') {
@@ -2147,6 +2154,10 @@ async function generateVideo(length, start) {
 
 	output.addVideoTrack(source, { frameRate: project.fps }); // for now its forced 60 fps
 
+	const upd = setInterval(() => {
+		$('renderstatus').innerText = `rendering frame ${f} / ${Math.floor(length * project.fps)}`
+	}, 100);
+
 	await output.start();
 
 	let f = 0;
@@ -2166,11 +2177,15 @@ async function generateVideo(length, start) {
 	source.close();
 	await output.finalize();
 
+	clearInterval(upd);
+	$('dim').classList.remove('visible');
+	$('export').classList.remove('visible');
+
 	const videoBlob = new Blob([output.target.buffer], { type: output.format.mimeType });
 	const url = URL.createObjectURL(videoBlob);
 	const link = document.createElement('a');
 	link.href = url;
-	link.download = `${project.name}.${mimeTypes[output.format.mimeType]}`; // temporary!! TODO when i add project naming
+	link.download = `${project.name}.${mimeTypes[output.format.mimeType]}`;
 
 	document.body.appendChild(link);
 	link.click();
@@ -2178,6 +2193,64 @@ async function generateVideo(length, start) {
 	document.body.removeChild(link);
 	URL.revokeObjectURL(url);
 }
+
+let exportStart = 0;
+let exportEnd = 0;
+
+$('file').addEventListener('click', e => {
+	const bounds = $('file').getBoundingClientRect();
+	lastmx = bounds.left;
+	lastmy = bounds.bottom;
+	showContextMenu([
+		{
+			text: 'Save project',
+			func: () => {
+				const url = URL.createObjectURL(new Blob([projectToJSON()], { type: 'application/json' }));
+				const link = document.createElement('a');
+				link.href = url;
+				link.download = `${project.name}.motionworks`;
+
+				document.body.appendChild(link);
+				link.click();
+
+				document.body.removeChild(link);
+				URL.revokeObjectURL(url);
+			}
+		},
+		{
+			text: 'Render to video...',
+			func: () => {
+				$('dim').classList.add('visible');
+				$('export').classList.add('visible');
+
+				renderPreview('imgstart', $('exportstart'));
+				renderPreview('imgend', $('exportend'));
+			}
+		},
+	], 'file', true);
+});
+
+async function renderPreview(id, t) {
+	const render = new OffscreenCanvas(project.resolution.w, project.resolution.h);
+	const renderctx = render.getContext('2d');
+	renderctx.resetTransform();
+	renderctx.fillStyle = bg;
+	renderctx.fillRect(0, 0, project.resolution.w, project.resolution.h);
+	renderctx.translate(project.resolution.w / 2, project.resolution.h / 2);
+	timePosition = t;
+	root.draw(renderctx);
+	const url = URL.createObjectURL(await render.convertToBlob({ type: 'image/png' }));
+	$(id).src = url;
+	$(id).style.aspectRatio = `${project.resolution.w} / ${project.resolution.h}`;
+
+	$(id).onload = () => {
+		URL.revokeObjectURL(url);
+	};
+}
+
+$('confirmexport').addEventListener('click', e => {
+	generateVideo(exportEnd - exportStart, exportStart);
+});
 
 let imx = 0;
 let imy = 0;
@@ -2239,6 +2312,22 @@ $('kfend').addEventListener('input', e => {
 	if (currentKeyframe) {
 		currentKeyframe.end = n;
 	}
+});
+
+$('exportstart').addEventListener('input', e => {
+	$('exportstart').value = sanitizeNumber($('exportstart').value, true);
+	let n = Number($('exportstart').value);
+	if (n !== n) n = 0;
+	exportStart = n;
+	renderPreview('imgstart', exportStart);
+});
+
+$('exportend').addEventListener('input', e => {
+	$('exportend').value = sanitizeNumber($('exportend').value, true);
+	let n = Number($('exportend').value);
+	if (n !== n) n = 0;
+	exportEnd = n;
+	renderPreview('imgend', exportEnd);
 });
 
 $('eltext').addEventListener('input', e => {
@@ -2379,4 +2468,4 @@ draw();
 
 // end of program.
 [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+	;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

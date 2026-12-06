@@ -38,10 +38,10 @@
 		}
 
 		.horizontal {
-			width: 100vw;
 			display: flex;
 			width: 100%;
 			flex-direction: row;
+			justify-content: center;
 		}
 
 		.ctxmenu {
@@ -90,6 +90,7 @@
 		}
 
 		#inspector input[type="text"],
+		#export input[type="text"],
 		#elshape {
 			display: inline;
 			color: #fff;
@@ -203,6 +204,7 @@
 			display: flex;
 			justify-content: center;
 			align-items: center;
+			position: fixed;
 		}
 
 		#dim {
@@ -223,7 +225,15 @@
 			pointer-events: all;
 		}
 
-		#dim .centered div {
+		#dim .centered {
+			pointer-events: none;
+		}
+
+		#dim .centered:has(.visible) {
+			pointer-events: all;
+		}
+
+		#dim .centered > div {
 			color: #fff;
 			background: #222;
 			border: 2px solid #444;
@@ -240,11 +250,17 @@
 			transition: transform 0.2s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
 		}
 
-		#notice {
+		#notice,
+		#export {
 			width: 32rem;
 			display: flex;
 			flex-direction: column;
 			align-items: center;
+		}
+
+		#export button {
+			margin-left: 1rem;
+			margin-right: 1rem;
 		}
 
 		#dim .centered div.visible {
@@ -312,6 +328,7 @@
 			border-bottom: 2px solid #444;
 			display: flex;
 		}
+
 		nav ul {
 			list-style: none;
 			display: flex;
@@ -320,9 +337,11 @@
 			color: #fff;
 			width: 100%;
 		}
+
 		nav li:has(input) {
 			margin-left: auto;
 		}
+
 		nav li input {
 			display: inline;
 			color: #fff;
@@ -334,6 +353,26 @@
 			padding: 0 0.25rem;
 			flex: 1;
 			text-align: right;
+		}
+
+		#exportpreviews {
+			/* max-height: 8rem; */
+		}
+
+		#exportpreviews > div {
+			width: auto;
+			flex: 1;
+			margin: 0.5rem;
+			background: #333;
+		}
+		#exportpreviews img {
+			width: 100%;
+			max-width: 100%;
+			max-height: 100%;
+		}
+		#exportpreviews p {
+			width: 100%;
+			text-align: center;
 		}
 	</style>
 	<script src="mediabunny.cjs"></script>
@@ -357,12 +396,38 @@
 				<button id="closenotice">yeah me too</button>
 			</div>
 		</div>
+		<div class="centered">
+			<div id="export">
+				<h1>render your creation!</h1>
+
+				<p>time (in seconds)</p>
+				<p>start: <input type="text" id="exportstart" inputmode="decimal" placeholder="0"></p>
+				<p>end: <input type="text" id="exportend" inputmode="decimal" placeholder="0"></p>
+
+				<div class="horizontal" id="exportpreviews">
+					<div id="previewstart">
+						<img id="imgstart">
+						<p>start</p>
+					</div>
+					<div id="previewend">
+						<img id="imgend">
+						<p>end</p>
+					</div>
+				</div>
+				<br>
+				<p id="renderstatus">waiting for your confirmation...</p>
+				<br>
+				<div class="horizontal">
+					<button id="confirmexport">let's do it!</button>
+					<button id="cancelexport">no thanks</button>
+				</div>
+			</div>
+		</div>
 	</div>
 	<div class="vertical">
 		<nav>
 			<ul>
-				<li>File</li>
-				<li>Settings</li>
+				<li id="file">File</li>
 				<li><input type="text" id="name"></li>
 			</ul>
 		</nav>
