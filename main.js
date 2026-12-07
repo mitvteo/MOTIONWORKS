@@ -452,7 +452,7 @@ const project = {
 	fps: 60,
 	name: Math.random() > 0.95 ? presetNames[Math.floor(Math.random() * presetNames.length)] : 'new project'
 };
- 
+
 $('name').value = project.name;
 document.title = `${project.name} - MOTIONWORKS`;
 
@@ -2204,6 +2204,9 @@ async function generateVideo(length, start) {
 let exportStart = 0;
 let exportEnd = 0;
 
+let startDebounce = null;
+let endDebounce = null;
+
 $('file').addEventListener('click', e => {
 	const bounds = $('file').getBoundingClientRect();
 	lastmx = bounds.left;
@@ -2326,7 +2329,10 @@ $('exportstart').addEventListener('input', e => {
 	let n = Number($('exportstart').value);
 	if (n !== n) n = 0;
 	exportStart = n;
-	renderPreview('imgstart', exportStart);
+	if (startDebounce) clearTimeout(startDebounce);
+	startDebounce = setTimeout(() => {
+		renderPreview('imgstart', exportStart);
+	}, 100);
 });
 
 $('exportend').addEventListener('input', e => {
@@ -2334,7 +2340,10 @@ $('exportend').addEventListener('input', e => {
 	let n = Number($('exportend').value);
 	if (n !== n) n = 0;
 	exportEnd = n;
-	renderPreview('imgend', exportEnd);
+	if (endDebounce) clearTimeout(endDebounce);
+	endDebounce = setTimeout(() => {
+		renderPreview('imgend', exportEnd);
+	}, 100);
 });
 
 $('eltext').addEventListener('input', e => {
