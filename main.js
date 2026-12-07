@@ -452,7 +452,7 @@ const project = {
 	fps: 60,
 	name: Math.random() > 0.95 ? presetNames[Math.floor(Math.random() * presetNames.length)] : 'new project'
 };
-
+ 
 $('name').value = project.name;
 document.title = `${project.name} - MOTIONWORKS`;
 
@@ -664,11 +664,13 @@ class Instance {
 								context.globalAlpha = a;
 								context.fillStyle = `rgb(${r}, ${g}, ${b})`;
 								context.fill();
-								context.lineWidth = ot;
-								context.globalAlpha = oa;
-								context.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
-								context.stroke();
-								context.globalAlpha = 1;
+								if (oa > 0 && ot > 0) {
+									context.lineWidth = ot;
+									context.globalAlpha = oa;
+									context.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
+									context.stroke();
+									context.globalAlpha = 1;
+								}
 								break;
 						}
 					}
@@ -703,11 +705,13 @@ class Instance {
 						context.scale(w / 100, h / 100);
 						const shortened = this.text.slice(0, this.value(KeyframeType.TypeOut, t) * (this.text.length + 1));
 						context.fillText(shortened, size.width * -(ax) + spacing / 2, (-25) * -(1 - ay));
-						context.lineWidth = ot;
-						context.globalAlpha = oa;
-						context.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
-						context.strokeText(shortened, size.width * -(ax) + spacing / 2, (-25) * -(1 - ay));
-						context.globalAlpha = 1;
+						if (oa > 0 && ot > 0) {
+							context.lineWidth = ot;
+							context.globalAlpha = oa;
+							context.strokeStyle = `rgb(${or}, ${og}, ${ob})`;
+							context.strokeText(shortened, size.width * -(ax) + spacing / 2, (-25) * -(1 - ay));
+							context.globalAlpha = 1;
+						}
 						context.setTransform(tr);
 					}
 					break;
