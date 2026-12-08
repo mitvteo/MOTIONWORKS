@@ -613,6 +613,7 @@ class Instance {
 			let t = timeOffset;
 			if (this.nodes[NodeType.Repeat]) t += this.nodes[NodeType.Repeat].value(KeyframeType.OffsetTime, timeOffset) * i * (60 / project.bpm);
 
+			let r2 = 0;
 			const [x, y, r] = (() => {
 				const a = [
 					this.value(KeyframeType.PositionX, t),
@@ -622,7 +623,7 @@ class Instance {
 				if (this.nodes[0]) {
 					a[0] += this.nodes[NodeType.Repeat].value(KeyframeType.OffsetX, timeOffset) * i;
 					a[1] += this.nodes[NodeType.Repeat].value(KeyframeType.OffsetY, timeOffset) * i;
-					a[2] += this.nodes[NodeType.Repeat].value(KeyframeType.OffsetRotation, timeOffset) * i;
+					r2 = this.nodes[NodeType.Repeat].value(KeyframeType.OffsetRotation, timeOffset) * i;
 				}
 				return a;
 			})();
@@ -630,9 +631,10 @@ class Instance {
 			// root should act like a camera instead of an object
 			// i mean it does has a camera icon
 			if (this.classType === ClassType.Root) {
-				context.rotate(r * (Math.PI / 180));
+				context.rotate((r + r2) * (Math.PI / 180));
 				context.translate(-x, y);
 			} else {
+				if (r2) context.rotate(r2 * (Math.PI / 180));
 				context.translate(x, -y);
 				context.rotate(r * (Math.PI / 180));
 			}
