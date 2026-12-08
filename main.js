@@ -842,7 +842,6 @@ function jsonToInstance(obj, parent) {
 function applyLayout() {
 	const a = Math.round(layout.keyframes);
 	$('top').style.width = "100%";
-	$('top').style.height = `${100 - a}%`;
 	kCanvas.style.width = "100%";
 	kCanvas.style.height = `${a}%`;
 	const b = Math.round(layout.explorer);
@@ -940,7 +939,8 @@ const keysDown = new Set();
 
 document.addEventListener('keydown', e => {
 	// raghhhhh why does space change the checkbox
-	if (e.target.matches('input[type="checkbox"]') && e.code === 'Space') {
+	// so space does a lot more than changing checkboxes
+	if ((e.target.matches('input[type="checkbox"]') || e.target.tagName === 'BUTTON') && e.code === 'Space') {
 		e.preventDefault();
 		e.target.blur();
 	} else {
@@ -1695,7 +1695,7 @@ function drawKeyframes(delta) {
 	const [top, bottom] = getWaveform(kx, kx + ks, waveformWidth / waveformWidthMult);
 	kctx.beginPath();
 	kctx.lineJoin = "bevel";
-	const h1 = 255 / height;
+	const h1 = height / 255;
 	const h2 = height / 2;
 	for (let i = 0; i < (waveformWidth / waveformWidthMult); i++) {
 		for (let j = 0; j < waveformWidthMult; j++) {
