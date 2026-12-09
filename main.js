@@ -1264,6 +1264,11 @@ $('cancelexport').addEventListener('click', e => {
 	$('export').classList.remove('visible');
 });
 
+$('closeprojsettings').addEventListener('click', e => {
+	$('dim').classList.remove('visible');
+	$('projectsettings').classList.remove('visible');
+});
+
 function showNotice(text, button) {
 	$('dim').classList.add('visible');
 	$('notice').classList.add('visible');
@@ -2209,6 +2214,14 @@ let exportEnd = 0;
 let startDebounce = null;
 let endDebounce = null;
 
+$('project').addEventListener('click', e => {
+	$('dim').classList.add('visible');
+	$('projectsettings').classList.add('visible');
+
+	$('projwidth').value = project.resolution.w;
+	$('projheight').value = project.resolution.h;
+});
+
 $('file').addEventListener('click', e => {
 	const bounds = $('file').getBoundingClientRect();
 	lastmx = bounds.left;
@@ -2346,6 +2359,20 @@ $('exportend').addEventListener('input', e => {
 	endDebounce = setTimeout(() => {
 		renderPreview('imgend', exportEnd);
 	}, 100);
+});
+
+$('projwidth').addEventListener('input', e => {
+	$('projwidth').value = sanitizeNumber($('projwidth').value);
+	let n = Number($('projwidth').value);
+	if (n !== n) n = 1920;
+	project.resolution.w = n;
+});
+
+$('projheight').addEventListener('input', e => {
+	$('projheight').value = sanitizeNumber($('projheight').value);
+	let n = Number($('projheight').value);
+	if (n !== n) n = 1080;
+	project.resolution.h = n;
 });
 
 $('eltext').addEventListener('input', e => {
