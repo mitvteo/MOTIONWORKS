@@ -353,11 +353,20 @@ document.addEventListener('paste', e => {
 	// also replace \r\n with just \n JUST IN CASE cause idk how the clipboard really works
 	const raw = (e.clipboardData).getData('text').replace(/\r\n|\r/g, '\n');
 	const element = '[mitvteo-motionworks : element]\n';
+	const node = '[mitvteo-motionworks : node]\n';
 
 	if (raw.startsWith(element)) {
 		const content = raw.slice(element.length);
 
 		const i = jsonToInstance(JSON.parse(content), currentObject ? ((keysDown.has('ShiftLeft') || keysDown.has('ShiftRight') || currentObject.classType === ClassType.Root) ? currentObject : currentObject.parent) : root);
+		currentObject = i;
+		parseExplorer();
+	}
+
+	if (currentObject && raw.startsWith(node)) {
+		const content = raw.slice(node.length);
+
+		const i = jsonToNode(JSON.parse(content), currentObject);
 		currentObject = i;
 		parseExplorer();
 	}
@@ -992,7 +1001,11 @@ document.addEventListener('keydown', e => {
 			if (lastWindow === 'explorer') {
 				if (currentObject) {
 					e.preventDefault();
-					copy(JSON.stringify(currentObject.json()), 'element');
+					if (currentObject instanceof Instance) {
+						copy(JSON.stringify(currentObject.json()), 'element');
+					} else {
+						copy(JSON.stringify(currentObject.json()), 'node');
+					}
 				}
 			}
 		} else if (e.code === 'KeyS') {
