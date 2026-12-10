@@ -931,6 +931,7 @@ document.addEventListener('mouseup', e => md = false);
 
 const help = [
 	'keep in mind some functions are hidden behind context menus! try right clicking stuff!',
+	'and check out the readme <a href="https://github.com/mitvteo/MOTIONWORKS/blob/main/README.md">HERE</a> for more help!',
 	'',
 	'to load audio or load a previously saved project, find your file explorer and drop the file into the window.', // TODO
 	'[Ctrl] + [S] : saves the project and downloads it',
