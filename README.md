@@ -61,7 +61,7 @@ However, if you simply want a group of objects, insert an **Anchor** element.
 
 Motionworks also supports music, and syncing your animation to music is the main purpose of the website!<br>
 Start by finding a music file. .mp3, .wav, as long as it's audio, it will work.<br>
-Once you have one, drop the audio file into the window or upload it after pressing Ctrl+O.<br>
+Once you have one, drop the audio file into the window.<br>
 > If you play your animation, and you're using music, you might realize in most cases the grid lines in the timeline are misaligned and doesn't line up with the beat!<br>
 > As long as your music has one static tempo, you can align the beats to your music:
 > 1. Find the tempo/BPM of your music.
@@ -73,7 +73,7 @@ Once you have one, drop the audio file into the window or upload it after pressi
 If you want more shortcut help, press Ctrl+H.
 
 Once you are done (for now) with your amazing creation, you can use Ctrl+S to save.<br>
-To load one of your saved projects, drop the .motionworks file into the window or upload it after pressing Ctrl+O.
+To load one of your saved projects, drop the .motionworks file into the window.
 
 If you're fully done with your animation, why not show it off to friends?<br>
 Rather than using a screen recorder, go to **File** at the top, and select **Render to video...**. <br>
