@@ -923,7 +923,7 @@ document.addEventListener('mouseup', e => md = false);
 const help = [
 	'keep in mind some functions are hidden behind context menus! try right clicking stuff!',
 	'',
-	'to load audio or load a previously saved project, find your file explorer and drop the file into the window, or press [Ctrl] + [O].', // TODO
+	'to load audio or load a previously saved project, find your file explorer and drop the file into the window.', // TODO
 	'[Ctrl] + [S] : saves the project and downloads it',
 	'[Space] or [K] : toggle playback',
 	'[Delete] or [Backspace] : deletes the current element or keyframe (whatever you interacted with last)',
@@ -1257,6 +1257,18 @@ function showContextMenu(opt, n, noMove) {
 $('closenotice').addEventListener('click', e => {
 	$('dim').classList.remove('visible');
 	$('notice').classList.remove('visible');
+});
+
+$('closeenter').addEventListener('click', e => {
+	$('dim').classList.remove('visible');
+	$('enter').classList.remove('visible');
+});
+
+$('viewdemo').addEventListener('click', async e => {
+	$('dim').classList.remove('visible');
+	$('enter').classList.remove('visible');
+
+	importJSONProject(await (await fetch('demo.motionworks')).text());
 });
 
 $('cancelexport').addEventListener('click', e => {
@@ -2185,7 +2197,7 @@ async function generateVideo(length, start) {
 		timePosition = t;
 		root.draw(renderctx);
 		console.log(f);
-		await source.add(t, 1 / project.fps);
+		await source.add(t - start, 1 / project.fps);
 	}
 
 	source.close();
@@ -2507,7 +2519,8 @@ function draw() {
 	requestAnimationFrame(draw);
 }
 
-showNotice('hi!<br>we are currently in beta, and theres many bugs, but feel free to try it out!', 'sweet!');
+$('dim').classList.add('visible');
+$('enter').classList.add('visible');
 
 draw();
 
