@@ -2248,6 +2248,10 @@ $('project').addEventListener('click', e => {
 	$('projheight').value = project.resolution.h;
 });
 
+$('help').addEventListener('click', e => {
+	showNotice(help.join('<br>'), 'sweet!');
+});
+
 $('file').addEventListener('click', e => {
 	const bounds = $('file').getBoundingClientRect();
 	lastmx = bounds.left;
