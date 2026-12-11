@@ -459,7 +459,8 @@ const project = {
 	bpm: 60,
 	bpmOffset: 0,
 	fps: 60,
-	name: Math.random() > 0.95 ? presetNames[Math.floor(Math.random() * presetNames.length)] : 'new project'
+	name: Math.random() > 0.95 ? presetNames[Math.floor(Math.random() * presetNames.length)] : 'new project',
+	time: 0,
 };
 
 $('name').value = project.name;
@@ -478,7 +479,8 @@ function projectToJSON() {
 		bpmOffset: project.bpmOffset,
 		audio: new Uint8Array(project.audioRaw).toBase64(),
 		root: root.json(),
-		name: project.name
+		name: project.name,
+		time: project.time,
 	}
 	return JSON.stringify(a);
 }
@@ -495,6 +497,7 @@ async function importJSONProject(json) {
 
 	project.bpm = data.bpm;
 	project.bpmOffset = data.bpmOffset;
+	project.time = data.time;
 
 	if (data.audio) {
 		project.audioRaw = Uint8Array.fromBase64(data.audio).buffer;
@@ -2428,6 +2431,11 @@ $('elname').addEventListener('input', e => {
 		}
 	});
 });
+
+
+setInterval(() => {
+	project.time++;
+}, 1000);
 
 function updateInspector() {
 	const [width, height] = resize(iCanvas);
