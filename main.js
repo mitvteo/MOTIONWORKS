@@ -866,8 +866,8 @@ function applyLayout() {
 	$('inspector').style.width = `${c}%`;
 }
 
-function resize(canvas) {
-	const [width, height] = [canvas.width, canvas.height] = [canvas.clientWidth, canvas.clientHeight];
+function resize(canvas, mult) {
+	const [width, height] = [canvas.width, canvas.height] = [canvas.clientWidth * (mult ?? 1), canvas.clientHeight * (mult ?? 1)];
 	return [width, height];
 }
 
@@ -1291,6 +1291,11 @@ $('viewdemo').addEventListener('click', async e => {
 $('cancelexport').addEventListener('click', e => {
 	$('dim').classList.remove('visible');
 	$('export').classList.remove('visible');
+});
+
+$('cancelease').addEventListener('click', e => {
+	$('dim').classList.remove('visible');
+	$('easingchooser').classList.remove('visible');
 });
 
 $('closeprojsettings').addEventListener('click', e => {
@@ -2313,6 +2318,10 @@ $('confirmexport').addEventListener('click', e => {
 let imx = 0;
 let imy = 0;
 let im = 0;
+let imh = false;
+
+iCanvas.addEventListener('mouseenter', e => imh = true);
+iCanvas.addEventListener('mouseleave', e => imh = false);
 
 iCanvas.addEventListener('mousemove', e => {
 	const rect = iCanvas.getBoundingClientRect();
@@ -2432,6 +2441,42 @@ $('elname').addEventListener('input', e => {
 	});
 });
 
+{
+	function upd(v) {
+		const ca = $(`easing${v}`);
+		const c = ca.getContext('2d');
+		const [width, height] = resize(ca, window.devicePixelRatio * 2);
+		c.strokeStyle = "#fb0";
+		c.lineWidth = 3;
+		c.beginPath();
+		c.moveTo(0, height * 0.7);
+		for (let x = 0; x < width; x++) {
+			const y = ease(EasingType[v], x / width);
+			c.lineTo(x, lerp(height * 0.2, height * 0.7, (1 - y)));
+		}
+		c.stroke();
+		c.globalAlpha = 1;
+		c.fillStyle = "#fff";
+		c.strokeStyle = "#fff";
+		c.font = `${Math.floor(height * 0.125)}px "DM Sans"`;
+		c.textBaseline = "middle";
+		c.textAlign = "center";
+		c.fillText(v, width * 0.5, height * 0.95);
+		$(`easingdiv${v}`).addEventListener('click', e => {
+			if (currentKeyframe) currentKeyframe.easing = EasingType[v];
+			$('dim').classList.remove('visible');
+			$('easingchooser').classList.remove('visible');
+		});
+	}
+	let e = "";
+	MapEasingType.forEach(v => {
+		e += `<div id='easingdiv${v}'><canvas id='easing${v}'></canvas></div>`;
+	});
+	$('eases').innerHTML = e;
+	MapEasingType.forEach(v => {
+		upd(v);
+	});
+}
 
 setInterval(() => {
 	project.time++;
@@ -2500,22 +2545,34 @@ function updateInspector() {
 		ictx.lineTo(width - sizeMult * 0.3, height - sizeMult * 0.5);
 		ictx.lineTo(width - sizeMult * 0.6, height - sizeMult * 0.2);
 		ictx.stroke();
-		if (im) {
+		if (imh) {
 			if (imy > height * 0.9) {
-				im = false;
 				if (imx < sizeMult) {
-					currentKeyframe.easing--;
-					currentKeyframe.easing = (currentKeyframe.easing + 39) % 39;
+					if (im) {
+						im = false;
+						currentKeyframe.easing--;
+						currentKeyframe.easing = (currentKeyframe.easing + 39) % 39;
+					}
+					cursor = 'pointer';
 				} else if (imx > width - sizeMult) {
-					currentKeyframe.easing++;
-					currentKeyframe.easing = (currentKeyframe.easing + 39) % 39;
+					if (im) {
+						im = false;
+						currentKeyframe.easing++;
+						currentKeyframe.easing = (currentKeyframe.easing + 39) % 39;
+					}
+					cursor = 'pointer';
 				} else {
-
+					if (im) {
+						imh = false;
+						$('dim').classList.add('visible');
+						$('easingchooser').classList.add('visible');
+					}
+					cursor = 'help';
 				}
 			}
-		}
 
-		im = false;
+			im = false;
+		}
 	}
 }
 
